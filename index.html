@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Discover - PenguinApps</title>
+  <script>
+    [
+      atob('aHR0cHM6Ly9mb250cy5nb29nbGVhcGlzLmNvbS9pY29uP2ZhbWlseT1NYXRlcmlhbCtJY29ucw=='),
+      atob('aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvbWF0ZXJpYWxpemUvMS4wLjAvY3NzL21hdGVyaWFsaXplLm1pbi5jc3M=')
+    ].forEach(u=>{let l=document.createElement('link');l.rel='stylesheet';l.href=u;document.head.appendChild(l)});
+  </script>
+  <style>
+    body{background:#121212;color:#eee}
+    nav{background:#191b1d;height:54px;line-height:54px;position:fixed;top:0;z-index:998}
+    .sq{width:22px;height:22px;border:3.5px solid #fff;border-radius:4px;transform:rotate(15deg);display:inline-flex;align-items:center;justify-content:center;margin-right:10px}
+    .sq span{width:5px;height:5px;background:#00bfa5}
+    .sidenav{background:#191b1d;width:190px;top:54px;border-right:1px solid #2b2d30}
+    .sidenav li>a{color:#bdbebe;font-weight:600;height:44px;line-height:44px;padding:0 16px}
+    .sidenav li>a>i.material-icons{color:#bdbebe;margin-right:14px;line-height:44px}
+    .sidenav li.active>a,.sidenav li>a:hover{background:#2b2d30;color:#fff}
+    .sidenav li.active>a>i.material-icons{color:#00bfa5}
+    main{padding:72px 24px 24px 214px}
+    .srch{background:#2b2d30!important;border:1px solid #3c3e42!important;border-radius:8px!important;height:34px!important;padding:0 12px!important;color:#fff!important;max-width:260px;margin:10px 16px 0 0!important;box-sizing:border-box!important}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+    .exp-card{display:block;background:#212121;border-radius:10px;overflow:hidden;cursor:pointer;margin:0;transition:transform .15s}
+    .exp-card:hover{transform:translateY(-3px)}
+    .waves-effect.waves-teal .waves-ripple{background-color:rgba(0,191,165,.45)}
+    .thumb{aspect-ratio:1;background:linear-gradient(135deg,#1b282c,#00bfa533);display:grid;place-items:center;position:relative}
+    .thumb i{font-size:56px;color:#00bfa5}
+    .tag{position:absolute;top:8px;left:8px;background:rgba(18,18,18,.85);color:#00bfa5;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:6px}
+    .modal{background:#212121;color:#fff;border-radius:12px;max-width:620px}
+    .d-th{width:180px;height:180px;border-radius:10px;background:linear-gradient(135deg,#1b282c,#00bfa544);display:grid;place-items:center;flex-shrink:0}
+    .d-th i{font-size:72px;color:#00bfa5}
+    .play-btn{background:#00bfa5!important;color:#121212!important;font-weight:800;width:100%;height:44px;line-height:44px;border-radius:8px}
+    .play-btn:hover{background:#1de9b6!important}
+    .meta-row{border-top:1px solid #333;margin-top:16px;padding-top:12px;display:grid;grid-template-columns:repeat(4,1fr);text-align:center}
+    @media(max-width:992px){main{padding:72px 16px 16px}.sidenav{top:0}}
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-wrapper" style="padding:0 16px">
+      <a href="#" data-target="rail" class="sidenav-trigger waves-effect waves-teal"><i class="material-icons">menu</i></a>
+      <a href="./" class="brand-logo" style="font-size:1.25rem;font-weight:800;display:flex;align-items:center"><span class="sq"><span></span></span>PenguinApps</a>
+      <input id="q" class="srch right hide-on-small-only" placeholder="Search experiences..." oninput="flt()">
+    </div>
+  </nav>
+
+  <ul id="rail" class="sidenav sidenav-fixed">
+    <li class="active"><a href="./" class="waves-effect waves-teal"><i class="material-icons">explore</i>Discover</a></li>
+    <li><a href="./lineartcreator.html" class="waves-effect waves-teal"><i class="material-icons">brush</i>LineArt</a></li>
+    <li><a href="#soon" class="waves-effect waves-teal"><i class="material-icons">extension</i>Utilities</a></li>
+  </ul>
+
+  <main>
+    <h5 style="font-weight:700;margin:0 0 16px">Featured Experiences</h5>
+    <div class="grid">
+      <div class="card exp-card modal-trigger waves-effect waves-teal" href="#m-la" data-t="lineart creator drawing">
+        <div class="thumb"><span class="tag">v1.0</span><i class="material-icons">brush</i></div>
+        <div class="card-content" style="padding:10px 12px">
+          <div class="truncate" style="font-weight:600">LineArt Creator</div>
+          <small class="grey-text">👍 99% · TurboWarp</small>
+        </div>
+      </div>
+      <div class="card exp-card" style="opacity:.5;cursor:default" data-t="more apps soon">
+        <div class="thumb" style="background:#191919"><span class="tag grey-text">SOON</span><i class="material-icons grey-text">hourglass_empty</i></div>
+        <div class="card-content" style="padding:10px 12px">
+          <div class="truncate" style="font-weight:600">More Apps</div>
+          <small class="grey-text">In Development</small>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="m-la" class="modal">
+    <div class="modal-content">
+      <div style="display:flex;gap:18px;flex-wrap:wrap">
+        <div class="d-th"><i class="material-icons">brush</i></div>
+        <div style="flex:1;min-width:210px;display:flex;flex-direction:column">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h5 style="margin:0;font-weight:700">LineArt Creator</h5>
+            <a href="#!" class="modal-close waves-effect waves-teal grey-text" style="border-radius:50%;padding:2px 6px"><i class="material-icons">close</i></a>
+          </div>
+          <small class="grey-text" style="margin-bottom:10px">By <b class="white-text">PenguinApps</b></small>
+          <p class="grey-text text-lighten-2" style="font-size:.9rem;margin:0 0 14px">Draw crisp digital line art with instant zero-flash stage snapshots and custom-named PNG exports.</p>
+          <a href="./lineartcreator.html" class="btn play-btn waves-effect waves-dark" style="margin-top:auto"><i class="material-icons left" style="margin-right:4px">play_arrow</i>Play</a>
+        </div>
+      </div>
+      <div class="meta-row">
+        <div><small class="grey-text">Engine</small><br><b>TurboWarp</b></div>
+        <div><small class="grey-text">Export</small><br><b>Custom PNG</b></div>
+        <div><small class="grey-text">Status</small><br><b class="teal-text text-accent-3">Live</b></div>
+        <div><small class="grey-text">Platform</small><br><b>Web / Mobile</b></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let s=document.createElement('script');
+    s.src=atob('aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvbWF0ZXJpYWxpemUvMS4wLjAvanMvbWF0ZXJpYWxpemUubWluLmpz');
+    s.onload=()=>{Waves.displayEffect();M.Sidenav.init(document.querySelectorAll('.sidenav'));M.Modal.init(document.querySelectorAll('.modal'))};
+    document.body.appendChild(s);
+    const flt=()=>{const v=q.value.toLowerCase();document.querySelectorAll('.exp-card').forEach(c=>c.style.display=c.dataset.t.includes(v)?'':'none')};
+  </script>
+
+</body>
+</html>
+
