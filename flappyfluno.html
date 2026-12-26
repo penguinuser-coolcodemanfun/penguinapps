@@ -45,8 +45,8 @@
       color: #cbd5e1;
       text-align: center;
       padding: 0 20px;
-      max-width: 540px;
-      line-height: 1.4;
+      max-width: 560px;
+      line-height: 1.45;
     }
     #canvas {
       display: block;
@@ -66,7 +66,7 @@
   <!-- SDL3 / Kivy WebGL2 target canvas -->
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
-  <!-- Pyodide 0.29.5 (Python 3.13 / pyodide_2025_0_wasm32 ABI used by Kivy School) -->
+  <!-- Pyodide 0.29.5 (Python 3.13 / pyodide_2025_0_wasm32 ABI) -->
   <script src="https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pyodide.js"></script>
 
   <!-- Embedded Flappy Fluno Kivy code -->
@@ -214,32 +214,71 @@ FlappyFlunoApp().run()
 
     window.Module = { canvas };
 
+    async function findKivyWheelUrl() {
+      const siteBase = "https://kivy-school.github.io/kivy-browser";
+
+      // 1. Discover exact wheel path from Kivy School's runner scripts or index
+      const candidateScripts = [
+        `${siteBase}/runner/index.js`,
+        `${siteBase}/runner/runner.js`,
+        `${siteBase}/runner/main.js`,
+        `${siteBase}/assets/runner.js`,
+        `${siteBase}/`
+      ];
+
+      for (const pageUrl of candidateScripts) {
+        try {
+          const res = await fetch(pageUrl);
+          if (!res.ok) continue;
+          const text = await res.text();
+          // Look for any reference to a kivy-*.whl path
+          const whlMatch = text.match(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/);
+          if (whlMatch) {
+            return new URL(whlMatch[1], pageUrl).href;
+          }
+          // Look for a JSON manifest referencing wheels
+          const jsonMatch = text.match(/["'`]([^"'`\s]*(?:wheels|manifest|index)[^"'`\s]*\.json)["'`]/);
+          if (jsonMatch) {
+            const jUrl = new URL(jsonMatch[1], pageUrl).href;
+            const jRes = await fetch(jUrl);
+            if (jRes.ok) {
+              const jText = await jRes.text();
+              const jWhl = jText.match(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/);
+              if (jWhl) return new URL(jWhl[1], jUrl).href;
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 2. Check Kivy School's PyPI simple index for wasm32 wheels
+      try {
+        const pypiRes = await fetch("https://pypi.kivyschool.com/simple/kivy/");
+        if (pypiRes.ok) {
+          const html = await pypiRes.text();
+          const matches = [...html.matchAll(/href=["']([^"']*kivy-[^"']*wasm32\.whl)["']/g)];
+          if (matches.length > 0) {
+            const lastHref = matches[matches.length - 1][1].split("#")[0];
+            return new URL(lastHref, "https://pypi.kivyschool.com/simple/kivy/").href;
+          }
+        }
+      } catch (_) {}
+
+      // 3. Default site/wheels/ directory path used by tools/pack.py
+      return `${siteBase}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl`;
+    }
+
     async function bootKivy() {
       try {
         statusEl.textContent = "Starting Pyodide 0.29.5 (Python 3.13) runtime...";
         const pyodide = await loadPyodide();
         pyodide._module.canvas = canvas;
 
-        statusEl.textContent = "Installing Kivy 3.0 WebAssembly wheel...";
+        statusEl.textContent = "Locating Kivy 3.0 WebAssembly wheel...";
         await pyodide.loadPackage("micropip");
         const micropip = pyodide.pyimport("micropip");
 
-        const base = "https://kivy-school.github.io/kivy-browser";
-        let wheelUrl = `${base}/kivy-3.0.0.dev0-cp313-cp313-pyodide_2025_0_wasm32.whl`;
-
-        try {
-          const manifestResp = await fetch(`${base}/wheels.json`);
-          if (manifestResp.ok) {
-            const wheels = await manifestResp.json();
-            const kivyWheel = wheels.find(w => w.startsWith("kivy-"));
-            if (kivyWheel) {
-              wheelUrl = `${base}/${kivyWheel}`;
-            }
-          }
-        } catch (e) {
-          // Fall back to default wheelUrl
-        }
-
+        const wheelUrl = await findKivyWheelUrl();
+        statusEl.textContent = "Installing Kivy WebAssembly...";
         await micropip.install(wheelUrl);
 
         statusEl.textContent = "Launching Flappy Fluno...";
