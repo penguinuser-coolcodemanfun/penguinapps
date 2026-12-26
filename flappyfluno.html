@@ -413,52 +413,65 @@ FlappyFlunoApp().run()
 
     async function findKivyWheelUrl() {
       const base = "https://kivy-school.github.io/kivy-browser";
-      const candidates = [
-        `${base}/runner/index.js`,
-        `${base}/runner/runner.js`,
-        `${base}/runner/main.js`,
-        `${base}/assets/runner.js`,
-        `${base}/`
+      const htmlPages = [
+        `${base}/runner/`,
+        `${base}/runner/index.html`,
+        `${base}/`,
+        `${base}/index.html`
       ];
 
-      for (const u of candidates) {
-        try {
-          const r = await fetch(u);
-          if (!r.ok) continue;
-          const t = await r.text();
-          // Match relative or absolute wheel paths
-          const m = t.match(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/);
-          if (m) return new URL(m[1], u).href;
-        } catch (_) {}
-      }
+      // Crawl runner/index.html and any <script src="..."> bundles on github.io (CORS-open!)
+      const visited = new Set();
+      const queue = [...htmlPages];
 
-      // Check pypi.kivyschool.com/packages/ directory listing or simple index
-      for (const idxUrl of ["https://pypi.kivyschool.com/simple/kivy/", "https://pypi.kivyschool.com/packages/"]) {
+      while (queue.length > 0) {
+        const pageUrl = queue.shift();
+        if (visited.has(pageUrl)) continue;
+        visited.add(pageUrl);
+
         try {
-          const pr = await fetch(idxUrl);
-          if (pr.ok) {
-            const h = await pr.text();
-            const ms = [...h.matchAll(/href=["']([^"']*kivy-[^"']*wasm32\.whl)["']/g)];
-            if (ms.length) return new URL(ms[ms.length - 1][1].split("#")[0], idxUrl).href;
+          const res = await fetch(pageUrl);
+          if (!res.ok) continue;
+          const text = await res.text();
+
+          // Check if this HTML or JS file references a kivy-*.whl hosted on github.io
+          const whlMatches = [...text.matchAll(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/g)];
+          for (const m of whlMatches) {
+            const fullUrl = new URL(m[1], pageUrl).href;
+            if (fullUrl.includes("github.io")) return fullUrl;
           }
-        } catch (_) {}
-      }
 
-      // Check GitHub API for kivy-school/kivy-browser repo tree (gh-pages or main)
-      for (const branch of ["gh-pages", "main"]) {
-        try {
-          const apiRes = await fetch(`https://api.github.com/repos/kivy-school/kivy-browser/git/trees/${branch}?recursive=1`);
-          if (apiRes.ok) {
-            const data = await apiRes.json();
-            const whlItem = (data.tree || []).find(item => item.path && item.path.endsWith(".whl") && item.path.includes("kivy-"));
-            if (whlItem) {
-              return `https://kivy-school.github.io/kivy-browser/${whlItem.path.replace(/^docs\//, "")}`;
+          // Enqueue any local JS modules or JSON manifests referenced by the HTML/JS
+          if (pageUrl.endsWith("/") || pageUrl.endsWith(".html")) {
+            const scriptMatches = [...text.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)];
+            for (const sm of scriptMatches) {
+              const sUrl = new URL(sm[1], pageUrl).href;
+              if (sUrl.startsWith(base)) queue.push(sUrl);
             }
           }
+          const jsonMatches = [...text.matchAll(/["'`]([^"'`\s]+\.json)["'`]/g)];
+          for (const jm of jsonMatches) {
+            const jUrl = new URL(jm[1], pageUrl).href;
+            if (jUrl.startsWith(base)) queue.push(jUrl);
+          }
         } catch (_) {}
       }
 
-      return "https://pypi.kivyschool.com/packages/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl";
+      // Direct GitHub Pages wheel paths used by kivy-browser
+      const directCandidates = [
+        `${base}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyodide_2025_0_wasm32.whl`,
+        `${base}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl`,
+        `${base}/runner/wheels/kivy-3.0.0.dev0-cp313-cp313-pyodide_2025_0_wasm32.whl`,
+        `${base}/runner/wheels/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl`
+      ];
+      for (const candidate of directCandidates) {
+        try {
+          const head = await fetch(candidate, { method: "HEAD" });
+          if (head.ok) return candidate;
+        } catch (_) {}
+      }
+
+      throw new Error("Could not locate Kivy wheel on kivy-school.github.io");
     }
 
     async function bootKivy() {
@@ -466,7 +479,7 @@ FlappyFlunoApp().run()
         statusEl.textContent = "Starting Pyodide 0.29.5 runtime...";
         const pyodide = await loadPyodide();
         pyodide._module.canvas = canvas;
-        statusEl.textContent = "Locating Kivy WebAssembly wheel...";
+        statusEl.textContent = "Locating Kivy WebAssembly wheel on GitHub Pages...";
         await pyodide.loadPackage("micropip");
         const micropip = pyodide.pyimport("micropip");
         const wheelUrl = await findKivyWheelUrl();
