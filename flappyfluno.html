@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flappy Fluno — Kivy WebAssembly</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: #f8fafc;
+    }
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      z-index: 10;
+      gap: 14px;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid rgba(255, 255, 255, 0.15);
+      border-top-color: #facc15;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    #status {
+      font-size: 1rem;
+      color: #cbd5e1;
+      text-align: center;
+      padding: 0 20px;
+    }
+    #canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <div id="status">Loading Python &amp; Kivy WebAssembly...</div>
+  </div>
+
+  <!-- SDL3 / Kivy WebGL2 target canvas -->
+  <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+
+  <!-- Pyodide WASM runtime -->
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js"></script>
+
+  <!-- Embedded Flappy Fluno Kivy code -->
+  <script id="kivy-code" type="text/plain">
+import math
+import random
+from kivy.app import App
+from kivy.clock import Clock
+from kivy.graphics import Color, Rectangle, Ellipse, Triangle, PushMatrix, PopMatrix, Rotate, Translate
+from kivy.uix.label import Label
+from kivy.uix.widget import Widget
+
+class FlappyFlunoApp(App):
+    def build(self):
+        self.game = Widget()
+        self.score_label = Label(text="0", font_size="42sp", bold=True, size_hint=(None, None), size=(200, 60))
+        self.status_label = Label(text="TAP SCREEN TO FLAP", font_size="22sp", bold=True, size_hint=(None, None), size=(360, 60))
+        self.game.add_widget(self.score_label)
+        self.game.add_widget(self.status_label)
+
+        with self.game.canvas.after:
+            PushMatrix()
+            self.bird_pos = Translate(140, 300)
+            self.bird_rot = Rotate(angle=0, axis=(0, 0, 1))
+
+            Color(1.0, 0.84, 0.0, 1.0)
+            Triangle(points=(-28, 6, -16, 0, -28, -8))
+            Ellipse(pos=(-22, -17), size=(44, 34))
+
+            Color(1.0, 0.65, 0.0, 1.0)
+            Ellipse(pos=(-14, -7), size=(20, 13))
+
+            Color(1.0, 1.0, 1.0, 1.0)
+            Ellipse(pos=(5, 2), size=(12, 12))
+            Color(0.0, 0.0, 0.0, 1.0)
+            Ellipse(pos=(10, 5), size=(5, 5))
+
+            Color(1.0, 0.35, 0.0, 1.0)
+            Triangle(points=(19, 3, 31, 0, 19, -5))
+            Color(1.0, 1.0, 1.0, 1.0)
+            PopMatrix()
+
+        self.time = 0.0
+        self.bird_x = 140.0
+        self.bird_y = 300.0
+        self.bird_vy = 0.0
+        self.bird_angle = 0.0
+        self.pipes = []
+        self.spawn_timer = 0.0
+        self.score = 0
+        self.started = False
+        self.game_over = False
+
+        self.game.bind(on_touch_down=lambda *_: self.flap())
+        Clock.schedule_once(self.start_loop, 0.1)
+        return self.game
+
+    def start_loop(self, dt):
+        self.reset_game()
+        Clock.schedule_interval(self.update, 1.0 / 60.0)
+
+    def reset_game(self):
+        w = max(300.0, float(self.game.width))
+        h = max(400.0, float(self.game.height))
+        self.bird_x = w * 0.28
+        self.bird_y = h * 0.52
+        self.bird_vy = 0.0
+        self.bird_angle = 0.0
+        self.pipes = []
+        self.spawn_timer = 0.0
+        self.score = 0
+        self.started = False
+        self.game_over = False
+        self.score_label.text = "0"
+        self.status_label.text = "TAP SCREEN TO FLAP"
+
+    def flap(self):
+        if self.game_over:
+            self.reset_game()
+            return
+        self.started = True
+        self.status_label.text = ""
+        self.bird_vy = max(360.0, float(self.game.height) * 0.62)
+
+    def update(self, dt):
+        self.time += dt
+        w = max(300.0, float(self.game.width))
+        h = max(400.0, float(self.game.height))
+        self.score_label.pos = (w / 2.0 - 100.0, h - 85.0)
+        self.status_label.pos = (w / 2.0 - 180.0, h * 0.35)
+        ground_h = h * 0.10
+        bird_r = 16.0
+
+        if self.started and not self.game_over:
+            self.bird_vy += -h * 1.65 * dt
+            self.bird_y += self.bird_vy * dt
+            self.bird_angle = max(-65.0, min(28.0, (self.bird_vy / 420.0) * 28.0))
+
+            self.spawn_timer += dt
+            if self.spawn_timer >= 1.55:
+                self.spawn_timer = 0.0
+                gap_h = max(140.0, h * 0.25)
+                self.pipes.append([w + 60.0, random.uniform(ground_h + 100.0, h - 100.0), gap_h, False])
+
+            for p in self.pipes:
+                p[0] -= max(180.0, w * 0.42) * dt
+                if not p[3] and p[0] + 60.0 < self.bird_x:
+                    p[3] = True
+                    self.score += 1
+                    self.score_label.text = str(self.score)
+                if (self.bird_x + bird_r > p[0] and self.bird_x - bird_r < p[0] + 60.0 and
+                        (self.bird_y - bird_r < p[1] - p[2] / 2.0 or self.bird_y + bird_r > p[1] + p[2] / 2.0)):
+                    self.game_over = True
+                    self.status_label.text = f"GAME OVER ({self.score}) - TAP TO RETRY"
+
+            self.pipes = [p for p in self.pipes if p[0] > -70.0]
+            if self.bird_y - bird_r <= ground_h or self.bird_y + bird_r >= h:
+                self.game_over = True
+                self.status_label.text = f"GAME OVER ({self.score}) - TAP TO RETRY"
+        elif not self.started:
+            self.bird_y = h * 0.52 + math.sin(self.time * 5.0) * 10.0
+
+        self.bird_pos.xy = (self.bird_x, self.bird_y)
+        self.bird_rot.angle = self.bird_angle
+
+        self.game.canvas.before.clear()
+        with self.game.canvas.before:
+            Color(0.53, 0.81, 0.92, 1.0)
+            Rectangle(pos=(0, 0), size=(w, h))
+            Color(0.13, 0.55, 0.13, 1.0)
+            for px, gy, gh, _ in self.pipes:
+                Rectangle(pos=(px, ground_h), size=(60, max(0.0, gy - gh / 2.0 - ground_h)))
+                Rectangle(pos=(px, gy + gh / 2.0), size=(60, max(0.0, h - (gy + gh / 2.0))))
+            Color(0.85, 0.65, 0.13, 1.0)
+            Rectangle(pos=(0, 0), size=(w, ground_h))
+            Color(1.0, 1.0, 1.0, 1.0)
+
+FlappyFlunoApp().run()
+  </script>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const loadingEl = document.getElementById("loading");
+    const canvas = document.getElementById("canvas");
+
+    window.Module = { canvas };
+
+    async function bootKivy() {
+      try {
+        statusEl.textContent = "Starting Pyodide runtime...";
+        const pyodide = await loadPyodide();
+        pyodide._module.canvas = canvas;
+
+        statusEl.textContent = "Installing Kivy 3.0 WebAssembly wheel...";
+        await pyodide.loadPackage("micropip");
+        const micropip = pyodide.pyimport("micropip");
+
+        const base = "https://kivy-school.github.io/kivy-browser";
+        const manifestResp = await fetch(`${base}/wheels.json`);
+        if (manifestResp.ok) {
+          const wheels = await manifestResp.json();
+          const kivyWheel = wheels.find(w => w.startsWith("kivy-"));
+          if (kivyWheel) {
+            await micropip.install(`${base}/${kivyWheel}`);
+          }
+        } else {
+          await micropip.install(`${base}/kivy-3.0.0.dev0-cp313-cp313-pyodide_2025_0_wasm32.whl`);
+        }
+
+        statusEl.textContent = "Launching Flappy Fluno...";
+        const code = document.getElementById("kivy-code").textContent;
+        await pyodide.runPythonAsync(code);
+
+        loadingEl.style.display = "none";
+      } catch (err) {
+        statusEl.textContent = "Error: " + err.message + " (See F12 Console)";
+        console.error(err);
+      }
+    }
+
+    bootKivy();
+  </script>
+</body>
+</html>
