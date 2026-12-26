@@ -3,299 +3,456 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Flappy Fluno — Kivy WebAssembly</title>
+  <title>Flappy Fluno — Deluxe WebAssembly</title>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #0f172a;
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0f172a; color: #f8fafc;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      color: #f8fafc;
     }
     #loading {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: #0f172a;
-      z-index: 10;
-      gap: 14px;
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; background: #0f172a;
+      z-index: 10; gap: 14px;
     }
     .spinner {
-      width: 44px;
-      height: 44px;
+      width: 44px; height: 44px;
       border: 4px solid rgba(255, 255, 255, 0.15);
-      border-top-color: #facc15;
-      border-radius: 50%;
+      border-top-color: #facc15; border-radius: 50%;
       animation: spin 0.9s linear infinite;
     }
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
+    @keyframes spin { to { transform: rotate(360deg); } }
     #status {
-      font-size: 1rem;
-      color: #cbd5e1;
-      text-align: center;
-      padding: 0 20px;
-      max-width: 560px;
-      line-height: 1.45;
+      font-size: 1rem; color: #cbd5e1; text-align: center;
+      padding: 0 20px; max-width: 560px; line-height: 1.45;
     }
-    #canvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-      touch-action: none;
-    }
+    #canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
   </style>
 </head>
 <body>
-
   <div id="loading">
     <div class="spinner"></div>
     <div id="status">Loading Python 3.13 &amp; Kivy WebAssembly...</div>
   </div>
-
-  <!-- SDL3 / Kivy WebGL2 target canvas -->
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
-
-  <!-- Pyodide 0.29.5 (Python 3.13 / pyodide_2025_0_wasm32 ABI) -->
   <script src="https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pyodide.js"></script>
-
-  <!-- Embedded Flappy Fluno Kivy code -->
+  <script>
+    window.flunoSoundMuted = false;
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+    window.playFlunoSfx = function(type) {
+      if (window.flunoSoundMuted) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      if (type === "flap") {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(560, now + 0.11);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.12);
+      } else if (type === "score") {
+        [587.33, 880.0].forEach((freq, idx) => {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+          gain.gain.setValueAtTime(0.18, now + idx * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.18);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + idx * 0.07); osc.stop(now + idx * 0.07 + 0.18);
+        });
+      } else if (type === "crash") {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.30);
+      } else if (type === "click") {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(720, now + 0.06);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.07);
+      }
+    };
+    window.toggleFlunoMute = function() {
+      window.flunoSoundMuted = !window.flunoSoundMuted;
+      return window.flunoSoundMuted;
+    };
+  </script>
   <script id="kivy-code" type="text/plain">
-import math
-import random
+import math, random, js
 from kivy.app import App
 from kivy.clock import Clock
-from kivy.graphics import Color, Rectangle, Ellipse, Triangle, PushMatrix, PopMatrix, Rotate, Translate
+from kivy.graphics import Color, Rectangle, RoundedRectangle, Ellipse, Triangle, PushMatrix, PopMatrix, Rotate, Translate
+from kivy.uix.button import Button
+from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.uix.widget import Widget
 
+DIFFICULTIES = {
+    "EASY": {"color": (0.18, 0.78, 0.45, 1.0), "speed": 0.82, "gap": 1.24, "spawn": 1.80, "grav": 0.88},
+    "NORMAL": {"color": (0.15, 0.56, 0.96, 1.0), "speed": 1.00, "gap": 1.00, "spawn": 1.55, "grav": 1.00},
+    "HARD": {"color": (0.92, 0.28, 0.34, 1.0), "speed": 1.26, "gap": 0.80, "spawn": 1.28, "grav": 1.15},
+}
+
+class MaterialButton(Button):
+    def __init__(self, fill_rgba=(0.15, 0.56, 0.96, 1.0), **kwargs):
+        super().__init__(**kwargs)
+        self.background_normal = ""
+        self.background_down = ""
+        self.background_color = (0, 0, 0, 0)
+        self.color = (1, 1, 1, 1)
+        self.bold = True
+        self.fill_rgba = fill_rgba
+        with self.canvas.before:
+            Color(0, 0, 0, 0.32)
+            self.shadow = RoundedRectangle(radius=[16])
+            self.bg_col = Color(*self.fill_rgba)
+            self.bg = RoundedRectangle(radius=[16])
+            Color(1, 1, 1, 1)
+        self.bind(pos=self._sync, size=self._sync, state=self._state)
+
+    def set_fill(self, rgba):
+        self.fill_rgba = rgba
+        self._state(self, self.state)
+
+    def _state(self, inst, state):
+        r, g, b, a = self.fill_rgba
+        f = 0.80 if state == "down" else 1.0
+        self.bg_col.rgba = (r * f, g * f, b * f, a)
+        self._sync()
+
+    def _sync(self, *args):
+        off = 1 if self.state == "down" else 4
+        self.shadow.pos = (self.x, self.y - off)
+        self.shadow.size = self.size
+        self.bg.pos = self.pos
+        self.bg.size = self.size
+
 class FlappyFlunoApp(App):
     def build(self):
-        self.game = Widget()
-        self.score_label = Label(text="0", font_size="42sp", bold=True, size_hint=(None, None), size=(200, 60))
-        self.status_label = Label(text="TAP SCREEN TO FLAP", font_size="22sp", bold=True, size_hint=(None, None), size=(360, 60))
-        self.game.add_widget(self.score_label)
-        self.game.add_widget(self.status_label)
+        self.root_layout = FloatLayout()
+        self.game_layer = Widget()
+        self.root_layout.add_widget(self.game_layer)
 
-        with self.game.canvas.after:
+        self.mode = "home"
+        self.diff = "NORMAL"
+        self.best = {"EASY": 0, "NORMAL": 0, "HARD": 0}
+        self.muted = False
+        self.time = 0.0
+        self.bx, self.by, self.bvy, self.bangle = 140.0, 300.0, 0.0, 0.0
+        self.pipes = []
+        self.clouds = [[0.15, 0.78, 95.0, 14.0], [0.52, 0.84, 120.0, 10.0], [0.85, 0.70, 85.0, 18.0]]
+        self.scroll = 0.0
+        self.timer = 0.0
+        self.score = 0
+        self.started = False
+
+        with self.game_layer.canvas.after:
             PushMatrix()
             self.bird_pos = Translate(140, 300)
             self.bird_rot = Rotate(angle=0, axis=(0, 0, 1))
-
-            Color(1.0, 0.84, 0.0, 1.0)
-            Triangle(points=(-28, 6, -16, 0, -28, -8))
+            Color(0.95, 0.76, 0.05, 1.0)
+            Triangle(points=(-28, 7, -15, 0, -28, -8))
+            Color(1.0, 0.85, 0.12, 1.0)
             Ellipse(pos=(-22, -17), size=(44, 34))
-
-            Color(1.0, 0.65, 0.0, 1.0)
-            Ellipse(pos=(-14, -7), size=(20, 13))
-
+            Color(1.0, 0.95, 0.55, 1.0)
+            Ellipse(pos=(-14, -14), size=(28, 15))
+            Color(0.96, 0.58, 0.05, 1.0)
+            self.wing = Ellipse(pos=(-14, -6), size=(21, 13))
             Color(1.0, 1.0, 1.0, 1.0)
-            Ellipse(pos=(5, 2), size=(12, 12))
-            Color(0.0, 0.0, 0.0, 1.0)
-            Ellipse(pos=(10, 5), size=(5, 5))
-
-            Color(1.0, 0.35, 0.0, 1.0)
-            Triangle(points=(19, 3, 31, 0, 19, -5))
+            Ellipse(pos=(5, 2), size=(13, 13))
+            Color(0.08, 0.10, 0.16, 1.0)
+            Ellipse(pos=(10, 5), size=(5.5, 5.5))
+            Color(0.98, 0.36, 0.08, 1.0)
+            Triangle(points=(19, 4, 32, 0, 19, -5))
             Color(1.0, 1.0, 1.0, 1.0)
             PopMatrix()
 
-        self.time = 0.0
-        self.bird_x = 140.0
-        self.bird_y = 300.0
-        self.bird_vy = 0.0
-        self.bird_angle = 0.0
-        self.pipes = []
-        self.spawn_timer = 0.0
-        self.score = 0
-        self.started = False
-        self.game_over = False
+        self.btn_back = MaterialButton(text="< HOME", font_size="16sp", fill_rgba=(0.15, 0.22, 0.35, 0.92), size_hint=(None, None), size=(108, 42), pos_hint={"x": 0.03, "top": 0.97})
+        self.btn_back.bind(on_release=lambda *_: self.go_home())
+        self.btn_sfx = MaterialButton(text="SFX: ON", font_size="16sp", fill_rgba=(0.15, 0.22, 0.35, 0.92), size_hint=(None, None), size=(108, 42), pos_hint={"right": 0.97, "top": 0.97})
+        self.btn_sfx.bind(on_release=lambda *_: self.toggle_sfx())
 
-        self.game.bind(on_touch_down=lambda *_: self.flap())
-        Clock.schedule_once(self.start_loop, 0.1)
-        return self.game
+        # Home Screen Material Card
+        self.home_ui = FloatLayout()
+        card = Widget(size_hint=(0.86, 0.64), pos_hint={"center_x": 0.5, "center_y": 0.50})
+        with card.canvas.before:
+            Color(0, 0, 0, 0.35)
+            cs = RoundedRectangle(radius=[24])
+            Color(0.11, 0.16, 0.27, 0.94)
+            cb = RoundedRectangle(radius=[24])
+            Color(0.28, 0.68, 0.98, 0.60)
+            ca = RoundedRectangle(radius=[24, 24, 0, 0])
+            Color(1, 1, 1, 1)
+        def sync_c(inst, *_):
+            cs.pos, cs.size = (inst.x, inst.y - 8), inst.size
+            cb.pos, cb.size = inst.pos, inst.size
+            ca.pos, ca.size = (inst.x, inst.top - 8), (inst.width, 8)
+        card.bind(pos=sync_c, size=sync_c)
+        self.home_ui.add_widget(card)
 
-    def start_loop(self, dt):
-        self.reset_game()
-        Clock.schedule_interval(self.update, 1.0 / 60.0)
+        self.lbl_best = Label(text="BEST (NORMAL): 0", font_size="16sp", bold=True, color=(0.78, 0.86, 0.96, 1.0), size_hint=(0.8, None), height=30, pos_hint={"center_x": 0.5, "center_y": 0.64})
+        self.home_ui.add_widget(Label(text="FLAPPY FLUNO", font_size="34sp", bold=True, color=(1.0, 0.86, 0.18, 1.0), size_hint=(0.8, None), height=54, pos_hint={"center_x": 0.5, "center_y": 0.72}))
+        self.home_ui.add_widget(self.lbl_best)
+        self.home_ui.add_widget(Label(text="SELECT DIFFICULTY", font_size="14sp", bold=True, color=(0.58, 0.70, 0.86, 1.0), size_hint=(0.8, None), height=24, pos_hint={"center_x": 0.5, "center_y": 0.56}))
 
-    def reset_game(self):
-        w = max(300.0, float(self.game.width))
-        h = max(400.0, float(self.game.height))
-        self.bird_x = w * 0.28
-        self.bird_y = h * 0.52
-        self.bird_vy = 0.0
-        self.bird_angle = 0.0
-        self.pipes = []
-        self.spawn_timer = 0.0
-        self.score = 0
-        self.started = False
-        self.game_over = False
-        self.score_label.text = "0"
-        self.status_label.text = "TAP SCREEN TO FLAP"
+        self.diff_btns = {}
+        for idx, k in enumerate(["EASY", "NORMAL", "HARD"]):
+            b = MaterialButton(text=k, font_size="15sp", fill_rgba=DIFFICULTIES[k]["color"], size_hint=(0.23, None), height=44, pos_hint={"center_x": [0.24, 0.50, 0.76][idx], "center_y": 0.49})
+            b.bind(on_release=lambda _, key=k: self.set_diff(key))
+            self.diff_btns[k] = b
+            self.home_ui.add_widget(b)
 
-    def flap(self):
-        if self.game_over:
-            self.reset_game()
-            return
-        self.started = True
-        self.status_label.text = ""
-        self.bird_vy = max(360.0, float(self.game.height) * 0.62)
+        btn_play = MaterialButton(text="PLAY GAME", font_size="22sp", fill_rgba=(0.18, 0.80, 0.44, 1.0), size_hint=(0.64, None), height=58, pos_hint={"center_x": 0.5, "center_y": 0.33})
+        btn_play.bind(on_release=lambda *_: self.start_game())
+        self.home_ui.add_widget(btn_play)
+
+        # HUD
+        self.hud_ui = FloatLayout()
+        self.lbl_score = Label(text="0", font_size="48sp", bold=True, size_hint=(None, None), size=(220, 64), pos_hint={"center_x": 0.5, "top": 0.96})
+        self.lbl_tap = Label(text="TAP TO FLAP", font_size="22sp", bold=True, size_hint=(None, None), size=(340, 50), pos_hint={"center_x": 0.5, "center_y": 0.36})
+        self.hud_ui.add_widget(self.lbl_score)
+        self.hud_ui.add_widget(self.lbl_tap)
+
+        # Game Over Card
+        self.go_ui = FloatLayout()
+        gcard = Widget(size_hint=(0.82, 0.44), pos_hint={"center_x": 0.5, "center_y": 0.50})
+        with gcard.canvas.before:
+            Color(0, 0, 0, 0.40)
+            gs = RoundedRectangle(radius=[22])
+            Color(0.11, 0.16, 0.27, 0.95)
+            gb = RoundedRectangle(radius=[22])
+            Color(1, 1, 1, 1)
+        def sync_g(inst, *_):
+            gs.pos, gs.size = (inst.x, inst.y - 6), inst.size
+            gb.pos, gb.size = inst.pos, inst.size
+        gcard.bind(pos=sync_g, size=sync_g)
+        self.go_ui.add_widget(gcard)
+
+        self.lbl_go = Label(text="SCORE: 0  |  BEST: 0", font_size="19sp", bold=True, size_hint=(0.75, None), height=36, pos_hint={"center_x": 0.5, "center_y": 0.53})
+        self.go_ui.add_widget(Label(text="GAME OVER", font_size="32sp", bold=True, color=(0.98, 0.36, 0.38, 1.0), size_hint=(0.75, None), height=46, pos_hint={"center_x": 0.5, "center_y": 0.62}))
+        self.go_ui.add_widget(self.lbl_go)
+        b_ret = MaterialButton(text="PLAY AGAIN", font_size="18sp", fill_rgba=(0.18, 0.80, 0.44, 1.0), size_hint=(0.35, None), height=50, pos_hint={"center_x": 0.31, "center_y": 0.38})
+        b_ret.bind(on_release=lambda *_: self.start_game())
+        b_hm = MaterialButton(text="HOME", font_size="18sp", fill_rgba=(0.24, 0.32, 0.46, 1.0), size_hint=(0.35, None), height=50, pos_hint={"center_x": 0.69, "center_y": 0.38})
+        b_hm.bind(on_release=lambda *_: self.go_home())
+        self.go_ui.add_widget(b_ret)
+        self.go_ui.add_widget(b_hm)
+
+        self.game_layer.bind(on_touch_down=self.on_tap)
+        self.set_diff("NORMAL", True)
+        self.go_home(True)
+        Clock.schedule_once(lambda dt: Clock.schedule_interval(self.update, 1.0 / 60.0), 0.1)
+        return self.root_layout
+
+    def sfx(self, name):
+        try: js.playFlunoSfx(name)
+        except Exception: pass
+
+    def toggle_sfx(self):
+        try: self.muted = bool(js.toggleFlunoMute())
+        except Exception: self.muted = not self.muted
+        self.btn_sfx.text = "SFX: OFF" if self.muted else "SFX: ON"
+        self.btn_sfx.set_fill((0.45, 0.22, 0.26, 0.92) if self.muted else (0.15, 0.22, 0.35, 0.92))
+        if not self.muted: self.sfx("click")
+
+    def set_diff(self, key, silent=False):
+        self.diff = key
+        if not silent: self.sfx("click")
+        for k, b in self.diff_btns.items():
+            c = DIFFICULTIES[k]["color"]
+            b.set_fill(c if k == key else (c[0]*0.35, c[1]*0.35, c[2]*0.35, 0.85))
+            b.color = (1, 1, 1, 1) if k == key else (0.75, 0.80, 0.88, 1)
+        self.lbl_best.text = f"BEST ({key}): {self.best[key]}"
+
+    def go_home(self, silent=False):
+        if not silent: self.sfx("click")
+        self.mode, self.started, self.pipes, self.bangle = "home", False, [], 0.0
+        self.lbl_best.text = f"BEST ({self.diff}): {self.best[self.diff]}"
+        self.root_layout.clear_widgets()
+        self.root_layout.add_widget(self.game_layer)
+        self.root_layout.add_widget(self.home_ui)
+        self.root_layout.add_widget(self.btn_sfx)
+
+    def start_game(self):
+        self.sfx("click")
+        self.mode = "playing"
+        w, h = max(300.0, float(self.game_layer.width)), max(400.0, float(self.game_layer.height))
+        self.bx, self.by, self.bvy, self.bangle = w * 0.26, h * 0.52, 0.0, 0.0
+        self.pipes, self.timer, self.score, self.started = [], 0.0, 0, False
+        self.lbl_score.text = "0"
+        self.lbl_tap.text = f"{self.diff} — TAP TO FLAP"
+        self.root_layout.clear_widgets()
+        self.root_layout.add_widget(self.game_layer)
+        self.root_layout.add_widget(self.hud_ui)
+        self.root_layout.add_widget(self.btn_back)
+        self.root_layout.add_widget(self.btn_sfx)
+
+    def game_over(self):
+        if self.mode == "gameover": return
+        self.mode = "gameover"
+        self.sfx("crash")
+        self.best[self.diff] = max(self.best[self.diff], self.score)
+        self.lbl_go.text = f"SCORE: {self.score}  |  BEST ({self.diff}): {self.best[self.diff]}"
+        self.root_layout.clear_widgets()
+        self.root_layout.add_widget(self.game_layer)
+        self.root_layout.add_widget(self.go_ui)
+        self.root_layout.add_widget(self.btn_back)
+        self.root_layout.add_widget(self.btn_sfx)
+
+    def on_tap(self, widget, touch):
+        if self.mode != "playing" or self.btn_back.collide_point(*touch.pos) or self.btn_sfx.collide_point(*touch.pos):
+            return False
+        self.started, self.lbl_tap.text = True, ""
+        self.bvy = max(350.0, float(self.game_layer.height) * 0.60)
+        self.sfx("flap")
+        return True
 
     def update(self, dt):
         self.time += dt
-        w = max(300.0, float(self.game.width))
-        h = max(400.0, float(self.game.height))
-        self.score_label.pos = (w / 2.0 - 100.0, h - 85.0)
-        self.status_label.pos = (w / 2.0 - 180.0, h * 0.35)
-        ground_h = h * 0.10
-        bird_r = 16.0
+        w, h = max(300.0, float(self.game_layer.width)), max(400.0, float(self.game_layer.height))
+        gh, br, cfg = h * 0.11, 16.0, DIFFICULTIES[self.diff]
 
-        if self.started and not self.game_over:
-            self.bird_vy += -h * 1.65 * dt
-            self.bird_y += self.bird_vy * dt
-            self.bird_angle = max(-65.0, min(28.0, (self.bird_vy / 420.0) * 28.0))
+        for c in self.clouds:
+            c[0] -= (c[3] / w) * dt
+            if c[0] < -0.25: c[0] = 1.15
 
-            self.spawn_timer += dt
-            if self.spawn_timer >= 1.55:
-                self.spawn_timer = 0.0
-                gap_h = max(140.0, h * 0.25)
-                self.pipes.append([w + 60.0, random.uniform(ground_h + 100.0, h - 100.0), gap_h, False])
+        if self.mode == "home":
+            self.bx, self.by = w * 0.50, h * 0.86 + math.sin(self.time * 4.5) * 9.0
+            self.bangle = math.sin(self.time * 4.5) * 8.0
+            self.scroll = (self.scroll + 90.0 * dt) % 48.0
+        elif self.mode == "playing":
+            spd = max(185.0, w * 0.42) * cfg["speed"]
+            self.scroll = (self.scroll + spd * dt) % 48.0
+            if not self.started:
+                self.bx, self.by, self.bangle = w * 0.26, h * 0.52 + math.sin(self.time * 5.0) * 10.0, 0.0
+            else:
+                self.bvy += (-h * 1.62 * cfg["grav"]) * dt
+                self.by += self.bvy * dt
+                self.bangle = max(-68.0, min(28.0, (self.bvy / 420.0) * 28.0))
+                self.timer += dt
+                if self.timer >= cfg["spawn"]:
+                    self.timer = 0.0
+                    gap = max(120.0, h * 0.24 * cfg["gap"])
+                    m = gh + gap * 0.5 + 36.0
+                    self.pipes.append([w + 64.0, random.uniform(m, max(m + 10.0, h - gap * 0.5 - 36.0)), gap, False])
+                for p in self.pipes:
+                    p[0] -= spd * dt
+                    if not p[3] and p[0] + 62.0 < self.bx:
+                        p[3] = True
+                        self.score += 1
+                        self.lbl_score.text = str(self.score)
+                        self.sfx("score")
+                    if (self.bx + br > p[0] and self.bx - br < p[0] + 62.0 and
+                            (self.by - br < p[1] - p[2] * 0.5 or self.by + br > p[1] + p[2] * 0.5)):
+                        self.game_over()
+                self.pipes = [p for p in self.pipes if p[0] > -80.0]
+                if self.by - br <= gh or self.by + br >= h:
+                    self.game_over()
 
-            for p in self.pipes:
-                p[0] -= max(180.0, w * 0.42) * dt
-                if not p[3] and p[0] + 60.0 < self.bird_x:
-                    p[3] = True
-                    self.score += 1
-                    self.score_label.text = str(self.score)
-                if (self.bird_x + bird_r > p[0] and self.bird_x - bird_r < p[0] + 60.0 and
-                        (self.bird_y - bird_r < p[1] - p[2] / 2.0 or self.bird_y + bird_r > p[1] + p[2] / 2.0)):
-                    self.game_over = True
-                    self.status_label.text = f"GAME OVER ({self.score}) - TAP TO RETRY"
+        self.wing.pos = (-14.0, -6.0 + math.sin(self.time * (16.0 if self.started else 8.0)) * 4.5)
+        self.bird_pos.xy = (self.bx, self.by)
+        self.bird_rot.angle = self.bangle
 
-            self.pipes = [p for p in self.pipes if p[0] > -70.0]
-            if self.bird_y - bird_r <= ground_h or self.bird_y + bird_r >= h:
-                self.game_over = True
-                self.status_label.text = f"GAME OVER ({self.score}) - TAP TO RETRY"
-        elif not self.started:
-            self.bird_y = h * 0.52 + math.sin(self.time * 5.0) * 10.0
-
-        self.bird_pos.xy = (self.bird_x, self.bird_y)
-        self.bird_rot.angle = self.bird_angle
-
-        self.game.canvas.before.clear()
-        with self.game.canvas.before:
-            Color(0.53, 0.81, 0.92, 1.0)
+        self.game_layer.canvas.before.clear()
+        with self.game_layer.canvas.before:
+            Color(0.42, 0.76, 0.96, 1.0)
             Rectangle(pos=(0, 0), size=(w, h))
-            Color(0.13, 0.55, 0.13, 1.0)
-            for px, gy, gh, _ in self.pipes:
-                Rectangle(pos=(px, ground_h), size=(60, max(0.0, gy - gh / 2.0 - ground_h)))
-                Rectangle(pos=(px, gy + gh / 2.0), size=(60, max(0.0, h - (gy + gh / 2.0))))
-            Color(0.85, 0.65, 0.13, 1.0)
-            Rectangle(pos=(0, 0), size=(w, ground_h))
+            Color(0.60, 0.86, 0.99, 0.65)
+            Rectangle(pos=(0, gh), size=(w, h * 0.42))
+            Color(1.0, 1.0, 1.0, 0.80)
+            for cxn, cyn, cw, _ in self.clouds:
+                Ellipse(pos=(cxn * w, cyn * h), size=(cw, cw * 0.52))
+                Ellipse(pos=(cxn * w + cw * 0.35, cyn * h + cw * 0.12), size=(cw * 0.78, cw * 0.46))
+            Color(0.28, 0.66, 0.48, 0.65)
+            for i in range(int(w / 180.0) + 3):
+                Ellipse(pos=(i * 180.0 - self.scroll * 0.35, gh - 45.0), size=(225.0, 130.0))
+            for px, gy, gap, _ in self.pipes:
+                gb, gt = gy - gap * 0.5, gy + gap * 0.5
+                Color(0.12, 0.58, 0.22, 1.0)
+                if gb > gh: Rectangle(pos=(px, gh), size=(62, gb - gh))
+                if h > gt: Rectangle(pos=(px, gt), size=(62, h - gt))
+                Color(0.22, 0.76, 0.32, 1.0)
+                if gb > gh + 20: Rectangle(pos=(px - 4, gb - 20), size=(70, 20))
+                if h > gt + 20: Rectangle(pos=(px - 4, gt), size=(70, 20))
+            Color(0.86, 0.68, 0.22, 1.0)
+            Rectangle(pos=(0, 0), size=(w, gh))
+            Color(0.20, 0.74, 0.28, 1.0)
+            Rectangle(pos=(0, gh - 14.0), size=(w, 14.0))
+            Color(0.32, 0.86, 0.38, 1.0)
+            for gx in range(-48, int(w) + 48, 48):
+                Rectangle(pos=(gx - self.scroll, gh - 14.0), size=(24, 14.0))
             Color(1.0, 1.0, 1.0, 1.0)
 
 FlappyFlunoApp().run()
   </script>
-
   <script>
     const statusEl = document.getElementById("status");
     const loadingEl = document.getElementById("loading");
     const canvas = document.getElementById("canvas");
-
     window.Module = { canvas };
-
-    function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
 
     async function findKivyWheelUrl() {
-      const siteBase = "https://kivy-school.github.io/kivy-browser";
-      const candidateScripts = [
-        `${siteBase}/runner/index.js`,
-        `${siteBase}/runner/runner.js`,
-        `${siteBase}/runner/main.js`,
-        `${siteBase}/assets/runner.js`,
-        `${siteBase}/`
-      ];
-
-      for (const pageUrl of candidateScripts) {
+      const base = "https://kivy-school.github.io/kivy-browser";
+      for (const u of [`${base}/runner/index.js`, `${base}/runner/runner.js`, `${base}/runner/main.js`, `${base}/assets/runner.js`, `${base}/`]) {
         try {
-          const res = await fetch(pageUrl);
-          if (!res.ok) continue;
-          const text = await res.text();
-          const whlMatch = text.match(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/);
-          if (whlMatch) return new URL(whlMatch[1], pageUrl).href;
-
-          const jsonMatch = text.match(/["'`]([^"'`\s]*(?:wheels|manifest|index)[^"'`\s]*\.json)["'`]/);
-          if (jsonMatch) {
-            const jUrl = new URL(jsonMatch[1], pageUrl).href;
-            const jRes = await fetch(jUrl);
-            if (jRes.ok) {
-              const jText = await jRes.text();
-              const jWhl = jText.match(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/);
-              if (jWhl) return new URL(jWhl[1], jUrl).href;
-            }
-          }
+          const r = await fetch(u);
+          if (!r.ok) continue;
+          const t = await r.text();
+          const m = t.match(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/);
+          if (m) return new URL(m[1], u).href;
         } catch (_) {}
       }
-
       try {
-        const pypiRes = await fetch("https://pypi.kivyschool.com/simple/kivy/");
-        if (pypiRes.ok) {
-          const html = await pypiRes.text();
-          const matches = [...html.matchAll(/href=["']([^"']*kivy-[^"']*wasm32\.whl)["']/g)];
-          if (matches.length > 0) {
-            const lastHref = matches[matches.length - 1][1].split("#")[0];
-            return new URL(lastHref, "https://pypi.kivyschool.com/simple/kivy/").href;
-          }
+        const pr = await fetch("https://pypi.kivyschool.com/simple/kivy/");
+        if (pr.ok) {
+          const h = await pr.text();
+          const ms = [...h.matchAll(/href=["']([^"']*kivy-[^"']*wasm32\.whl)["']/g)];
+          if (ms.length) return new URL(ms[ms.length - 1][1].split("#")[0], "https://pypi.kivyschool.com/simple/kivy/").href;
         }
       } catch (_) {}
-
-      return `${siteBase}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl`;
+      return `${base}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl`;
     }
 
     async function bootKivy() {
       try {
-        statusEl.textContent = "Starting Pyodide 0.29.5 (Python 3.13) runtime...";
+        statusEl.textContent = "Starting Pyodide 0.29.5 runtime...";
         const pyodide = await loadPyodide();
         pyodide._module.canvas = canvas;
-
-        statusEl.textContent = "Locating Kivy 3.0 WebAssembly wheel...";
+        statusEl.textContent = "Installing Kivy WebAssembly...";
         await pyodide.loadPackage("micropip");
         const micropip = pyodide.pyimport("micropip");
-
-        const wheelUrl = await findKivyWheelUrl();
-        statusEl.textContent = "Installing Kivy WebAssembly...";
-        await micropip.install(wheelUrl);
-
+        await micropip.install(await findKivyWheelUrl());
         statusEl.textContent = "Launching Flappy Fluno...";
-        const code = document.getElementById("kivy-code").textContent;
-
-        // Hide the loading overlay right as Kivy takes over the canvas loop
-        setTimeout(() => {
-          loadingEl.style.display = "none";
-        }, 250);
-
-        await pyodide.runPythonAsync(code);
+        setTimeout(() => { loadingEl.style.display = "none"; }, 250);
+        await pyodide.runPythonAsync(document.getElementById("kivy-code").textContent);
       } catch (err) {
-        statusEl.textContent = "Error: " + err.message + " (See F12 Console)";
+        statusEl.textContent = "Error: " + err.message;
         console.error(err);
       }
     }
-
     bootKivy();
   </script>
 </body>
