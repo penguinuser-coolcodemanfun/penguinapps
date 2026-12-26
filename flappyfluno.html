@@ -192,7 +192,6 @@ class FlappyFlunoApp(App):
         self.btn_sfx = MaterialButton(text="SFX: ON", font_size="16sp", fill_rgba=(0.15, 0.22, 0.35, 0.92), size_hint=(None, None), size=(108, 42), pos_hint={"right": 0.97, "top": 0.97})
         self.btn_sfx.bind(on_release=lambda *_: self.toggle_sfx())
 
-        # Home Screen Material Card
         self.home_ui = FloatLayout()
         card = Widget(size_hint=(0.86, 0.64), pos_hint={"center_x": 0.5, "center_y": 0.50})
         with card.canvas.before:
@@ -226,14 +225,12 @@ class FlappyFlunoApp(App):
         btn_play.bind(on_release=lambda *_: self.start_game())
         self.home_ui.add_widget(btn_play)
 
-        # HUD
         self.hud_ui = FloatLayout()
         self.lbl_score = Label(text="0", font_size="48sp", bold=True, size_hint=(None, None), size=(220, 64), pos_hint={"center_x": 0.5, "top": 0.96})
         self.lbl_tap = Label(text="TAP TO FLAP", font_size="22sp", bold=True, size_hint=(None, None), size=(340, 50), pos_hint={"center_x": 0.5, "center_y": 0.36})
         self.hud_ui.add_widget(self.lbl_score)
         self.hud_ui.add_widget(self.lbl_tap)
 
-        # Game Over Card
         self.go_ui = FloatLayout()
         gcard = Widget(size_hint=(0.82, 0.44), pos_hint={"center_x": 0.5, "center_y": 0.50})
         with gcard.canvas.before:
@@ -416,24 +413,52 @@ FlappyFlunoApp().run()
 
     async function findKivyWheelUrl() {
       const base = "https://kivy-school.github.io/kivy-browser";
-      for (const u of [`${base}/runner/index.js`, `${base}/runner/runner.js`, `${base}/runner/main.js`, `${base}/assets/runner.js`, `${base}/`]) {
+      const candidates = [
+        `${base}/runner/index.js`,
+        `${base}/runner/runner.js`,
+        `${base}/runner/main.js`,
+        `${base}/assets/runner.js`,
+        `${base}/`
+      ];
+
+      for (const u of candidates) {
         try {
           const r = await fetch(u);
           if (!r.ok) continue;
           const t = await r.text();
+          // Match relative or absolute wheel paths
           const m = t.match(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/);
           if (m) return new URL(m[1], u).href;
         } catch (_) {}
       }
-      try {
-        const pr = await fetch("https://pypi.kivyschool.com/simple/kivy/");
-        if (pr.ok) {
-          const h = await pr.text();
-          const ms = [...h.matchAll(/href=["']([^"']*kivy-[^"']*wasm32\.whl)["']/g)];
-          if (ms.length) return new URL(ms[ms.length - 1][1].split("#")[0], "https://pypi.kivyschool.com/simple/kivy/").href;
-        }
-      } catch (_) {}
-      return `${base}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl`;
+
+      // Check pypi.kivyschool.com/packages/ directory listing or simple index
+      for (const idxUrl of ["https://pypi.kivyschool.com/simple/kivy/", "https://pypi.kivyschool.com/packages/"]) {
+        try {
+          const pr = await fetch(idxUrl);
+          if (pr.ok) {
+            const h = await pr.text();
+            const ms = [...h.matchAll(/href=["']([^"']*kivy-[^"']*wasm32\.whl)["']/g)];
+            if (ms.length) return new URL(ms[ms.length - 1][1].split("#")[0], idxUrl).href;
+          }
+        } catch (_) {}
+      }
+
+      // Check GitHub API for kivy-school/kivy-browser repo tree (gh-pages or main)
+      for (const branch of ["gh-pages", "main"]) {
+        try {
+          const apiRes = await fetch(`https://api.github.com/repos/kivy-school/kivy-browser/git/trees/${branch}?recursive=1`);
+          if (apiRes.ok) {
+            const data = await apiRes.json();
+            const whlItem = (data.tree || []).find(item => item.path && item.path.endsWith(".whl") && item.path.includes("kivy-"));
+            if (whlItem) {
+              return `https://kivy-school.github.io/kivy-browser/${whlItem.path.replace(/^docs\//, "")}`;
+            }
+          }
+        } catch (_) {}
+      }
+
+      return "https://pypi.kivyschool.com/packages/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl";
     }
 
     async function bootKivy() {
@@ -441,10 +466,12 @@ FlappyFlunoApp().run()
         statusEl.textContent = "Starting Pyodide 0.29.5 runtime...";
         const pyodide = await loadPyodide();
         pyodide._module.canvas = canvas;
-        statusEl.textContent = "Installing Kivy WebAssembly...";
+        statusEl.textContent = "Locating Kivy WebAssembly wheel...";
         await pyodide.loadPackage("micropip");
         const micropip = pyodide.pyimport("micropip");
-        await micropip.install(await findKivyWheelUrl());
+        const wheelUrl = await findKivyWheelUrl();
+        statusEl.textContent = "Installing Kivy WebAssembly...";
+        await micropip.install(wheelUrl);
         statusEl.textContent = "Launching Flappy Fluno...";
         setTimeout(() => { loadingEl.style.display = "none"; }, 250);
         await pyodide.runPythonAsync(document.getElementById("kivy-code").textContent);
