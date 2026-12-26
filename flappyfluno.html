@@ -66,8 +66,8 @@
   <!-- SDL3 / Kivy WebGL2 target canvas -->
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
-  <!-- Pyodide 0.28.0+ (Python 3.13 / pyodide_2025_0_wasm32 ABI) -->
-  <script src="https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pyodide.js"></script>
+  <!-- Pyodide 0.29.5 (Python 3.13 / pyodide_2025_0_wasm32 ABI used by Kivy School) -->
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pyodide.js"></script>
 
   <!-- Embedded Flappy Fluno Kivy code -->
   <script id="kivy-code" type="text/plain">
@@ -216,7 +216,7 @@ FlappyFlunoApp().run()
 
     async function bootKivy() {
       try {
-        statusEl.textContent = "Starting Pyodide 0.28 (Python 3.13) runtime...";
+        statusEl.textContent = "Starting Pyodide 0.29.5 (Python 3.13) runtime...";
         const pyodide = await loadPyodide();
         pyodide._module.canvas = canvas;
 
