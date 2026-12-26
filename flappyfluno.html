@@ -45,6 +45,8 @@
       color: #cbd5e1;
       text-align: center;
       padding: 0 20px;
+      max-width: 540px;
+      line-height: 1.4;
     }
     #canvas {
       display: block;
@@ -58,14 +60,14 @@
 
   <div id="loading">
     <div class="spinner"></div>
-    <div id="status">Loading Python &amp; Kivy WebAssembly...</div>
+    <div id="status">Loading Python 3.13 &amp; Kivy WebAssembly...</div>
   </div>
 
   <!-- SDL3 / Kivy WebGL2 target canvas -->
   <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
-  <!-- Pyodide WASM runtime -->
-  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js"></script>
+  <!-- Pyodide 0.28.0+ (Python 3.13 / pyodide_2025_0_wasm32 ABI) -->
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pyodide.js"></script>
 
   <!-- Embedded Flappy Fluno Kivy code -->
   <script id="kivy-code" type="text/plain">
@@ -214,7 +216,7 @@ FlappyFlunoApp().run()
 
     async function bootKivy() {
       try {
-        statusEl.textContent = "Starting Pyodide runtime...";
+        statusEl.textContent = "Starting Pyodide 0.28 (Python 3.13) runtime...";
         const pyodide = await loadPyodide();
         pyodide._module.canvas = canvas;
 
@@ -223,16 +225,22 @@ FlappyFlunoApp().run()
         const micropip = pyodide.pyimport("micropip");
 
         const base = "https://kivy-school.github.io/kivy-browser";
-        const manifestResp = await fetch(`${base}/wheels.json`);
-        if (manifestResp.ok) {
-          const wheels = await manifestResp.json();
-          const kivyWheel = wheels.find(w => w.startsWith("kivy-"));
-          if (kivyWheel) {
-            await micropip.install(`${base}/${kivyWheel}`);
+        let wheelUrl = `${base}/kivy-3.0.0.dev0-cp313-cp313-pyodide_2025_0_wasm32.whl`;
+
+        try {
+          const manifestResp = await fetch(`${base}/wheels.json`);
+          if (manifestResp.ok) {
+            const wheels = await manifestResp.json();
+            const kivyWheel = wheels.find(w => w.startsWith("kivy-"));
+            if (kivyWheel) {
+              wheelUrl = `${base}/${kivyWheel}`;
+            }
           }
-        } else {
-          await micropip.install(`${base}/kivy-3.0.0.dev0-cp313-cp313-pyodide_2025_0_wasm32.whl`);
+        } catch (e) {
+          // Fall back to default wheelUrl
         }
+
+        await micropip.install(wheelUrl);
 
         statusEl.textContent = "Launching Flappy Fluno...";
         const code = document.getElementById("kivy-code").textContent;
