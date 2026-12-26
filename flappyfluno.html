@@ -214,10 +214,15 @@ FlappyFlunoApp().run()
 
     window.Module = { canvas };
 
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
     async function findKivyWheelUrl() {
       const siteBase = "https://kivy-school.github.io/kivy-browser";
-
-      // 1. Discover exact wheel path from Kivy School's runner scripts or index
       const candidateScripts = [
         `${siteBase}/runner/index.js`,
         `${siteBase}/runner/runner.js`,
@@ -231,12 +236,9 @@ FlappyFlunoApp().run()
           const res = await fetch(pageUrl);
           if (!res.ok) continue;
           const text = await res.text();
-          // Look for any reference to a kivy-*.whl path
           const whlMatch = text.match(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/);
-          if (whlMatch) {
-            return new URL(whlMatch[1], pageUrl).href;
-          }
-          // Look for a JSON manifest referencing wheels
+          if (whlMatch) return new URL(whlMatch[1], pageUrl).href;
+
           const jsonMatch = text.match(/["'`]([^"'`\s]*(?:wheels|manifest|index)[^"'`\s]*\.json)["'`]/);
           if (jsonMatch) {
             const jUrl = new URL(jsonMatch[1], pageUrl).href;
@@ -250,7 +252,6 @@ FlappyFlunoApp().run()
         } catch (_) {}
       }
 
-      // 2. Check Kivy School's PyPI simple index for wasm32 wheels
       try {
         const pypiRes = await fetch("https://pypi.kivyschool.com/simple/kivy/");
         if (pypiRes.ok) {
@@ -263,7 +264,6 @@ FlappyFlunoApp().run()
         }
       } catch (_) {}
 
-      // 3. Default site/wheels/ directory path used by tools/pack.py
       return `${siteBase}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl`;
     }
 
@@ -283,9 +283,13 @@ FlappyFlunoApp().run()
 
         statusEl.textContent = "Launching Flappy Fluno...";
         const code = document.getElementById("kivy-code").textContent;
-        await pyodide.runPythonAsync(code);
 
-        loadingEl.style.display = "none";
+        // Hide the loading overlay right as Kivy takes over the canvas loop
+        setTimeout(() => {
+          loadingEl.style.display = "none";
+        }, 250);
+
+        await pyodide.runPythonAsync(code);
       } catch (err) {
         statusEl.textContent = "Error: " + err.message + " (See F12 Console)";
         console.error(err);
