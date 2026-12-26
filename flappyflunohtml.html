@@ -3,51 +3,189 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Flappy Fluno — Kivy WebAssembly</title>
+  <title>Flappy Fluno — Deluxe</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
       background: #0f172a; color: #f8fafc;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
-    #loading {
-      position: fixed; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; background: #0f172a;
-      z-index: 10; gap: 14px;
-    }
-    .spinner {
-      width: 44px; height: 44px;
-      border: 4px solid rgba(255, 255, 255, 0.15);
-      border-top-color: #facc15; border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    #status {
-      font-size: 1rem; color: #cbd5e1; text-align: center;
-      padding: 0 20px; max-width: 560px; line-height: 1.45;
-    }
-    #canvas {
+    #gameCanvas {
       display: block;
       width: 100vw;
       height: 100vh;
       touch-action: none;
     }
+    .top-bar {
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 20;
+    }
+    .mat-btn {
+      pointer-events: auto;
+      border: none; border-radius: 14px;
+      padding: 10px 18px;
+      font-size: 0.95rem; font-weight: 800; letter-spacing: 0.5px;
+      color: #ffffff; cursor: pointer;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), 0 8px 18px rgba(0, 0, 0, 0.25);
+      transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.08s ease;
+    }
+    .mat-btn:hover { filter: brightness(1.08); }
+    .mat-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+    .btn-nav { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); }
+    .btn-muted { background: rgba(127, 29, 29, 0.88); border: 1px solid rgba(248, 113, 113, 0.35); }
+    .hidden { display: none !important; }
+
+    .overlay {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px; z-index: 15; pointer-events: none;
+    }
+    .mat-card {
+      pointer-events: auto;
+      width: 100%; max-width: 400px;
+      background: rgba(15, 23, 42, 0.93);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-top: 6px solid #38bdf8;
+      border-radius: 24px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(8px);
+    }
+    .title {
+      font-size: 2.1rem; font-weight: 900; letter-spacing: 1px;
+      color: #facc15; margin-bottom: 6px;
+      text-shadow: 0 3px 0 rgba(113, 63, 18, 0.6);
+    }
+    .subtitle {
+      font-size: 0.95rem; font-weight: 700; color: #cbd5e1;
+      margin-bottom: 20px;
+    }
+    .section-label {
+      font-size: 0.78rem; font-weight: 800; letter-spacing: 1.2px;
+      color: #94a3b8; margin-bottom: 10px;
+    }
+    .diff-row {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 10px; margin-bottom: 24px;
+    }
+    .diff-btn {
+      padding: 11px 6px; border-radius: 12px; font-size: 0.88rem;
+      opacity: 0.45;
+    }
+    .diff-btn.active {
+      opacity: 1;
+      outline: 2px solid #ffffff;
+    }
+    .btn-easy { background: #16a34a; }
+    .btn-normal { background: #2563eb; }
+    .btn-hard { background: #dc2626; }
+    .btn-play {
+      width: 100%; padding: 15px; font-size: 1.25rem;
+      background: #22c55e; border-radius: 16px;
+    }
+    .go-title {
+      font-size: 2rem; font-weight: 900; color: #f87171; margin-bottom: 8px;
+    }
+    .go-stats {
+      font-size: 1.05rem; font-weight: 700; color: #e2e8f0; margin-bottom: 22px;
+    }
+    .go-actions {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    }
+    .btn-secondary { background: #334155; }
+
+    #hud {
+      position: fixed; top: 18px; left: 0; right: 0;
+      text-align: center; pointer-events: none; z-index: 12;
+    }
+    #scoreDisplay {
+      font-size: 3.4rem; font-weight: 900; color: #ffffff;
+      text-shadow: 0 4px 0 rgba(15, 23, 42, 0.65);
+    }
+    #tapPrompt {
+      position: fixed; top: 64%; left: 0; right: 0;
+      text-align: center; font-size: 1.2rem; font-weight: 800;
+      color: #ffffff; text-shadow: 0 3px 6px rgba(15, 23, 42, 0.75);
+      pointer-events: none; z-index: 12;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.06); opacity: 0.65; }
+    }
   </style>
 </head>
 <body>
-  <div id="loading">
-    <div class="spinner"></div>
-    <div id="status">Loading Python 3.13 &amp; Kivy WebAssembly...</div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top Navigation & Sound Controls -->
+  <div class="top-bar">
+    <button id="btnHome" class="mat-btn btn-nav hidden" onclick="goHome()">&lt; HOME</button>
+    <div></div>
+    <button id="btnSfx" class="mat-btn btn-nav" onclick="toggleMute()">SFX: ON</button>
   </div>
 
-  <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+  <!-- Live HUD -->
+  <div id="hud" class="hidden">
+    <div id="scoreDisplay">0</div>
+  </div>
+  <div id="tapPrompt" class="hidden">TAP OR SPACE TO FLAP</div>
 
-  <script src="https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pyodide.js"></script>
+  <!-- Material Home Screen -->
+  <div id="homeOverlay" class="overlay">
+    <div class="mat-card">
+      <div class="title">FLAPPY FLUNO</div>
+      <div id="homeBest" class="subtitle">BEST (NORMAL): 0</div>
+      <div class="section-label">SELECT DIFFICULTY</div>
+      <div class="diff-row">
+        <button id="diff-EASY" class="mat-btn diff-btn btn-easy" onclick="setDiff('EASY')">EASY</button>
+        <button id="diff-NORMAL" class="mat-btn diff-btn btn-normal active" onclick="setDiff('NORMAL')">NORMAL</button>
+        <button id="diff-HARD" class="mat-btn diff-btn btn-hard" onclick="setDiff('HARD')">HARD</button>
+      </div>
+      <button class="mat-btn btn-play" onclick="startGame()">PLAY GAME</button>
+    </div>
+  </div>
+
+  <!-- Material Game Over Screen -->
+  <div id="goOverlay" class="overlay hidden">
+    <div class="mat-card" style="border-top-color: #f87171;">
+      <div class="go-title">GAME OVER</div>
+      <div id="goStats" class="go-stats">SCORE: 0 | BEST: 0</div>
+      <div class="go-actions">
+        <button class="mat-btn btn-play" style="font-size:1rem;padding:13px;" onclick="startGame()">PLAY AGAIN</button>
+        <button class="mat-btn btn-secondary" style="font-size:1rem;padding:13px;" onclick="goHome()">HOME</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    window.flunoSoundMuted = false;
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const DIFFICULTIES = {
+      EASY:   { speed: 0.80, gap: 1.26, spawn: 1.85, grav: 0.86 },
+      NORMAL: { speed: 1.00, gap: 1.00, spawn: 1.55, grav: 1.00 },
+      HARD:   { speed: 1.28, gap: 0.80, spawn: 1.25, grav: 1.15 }
+    };
+
+    let currentDiff = "NORMAL";
+    let bestScores = { EASY: 0, NORMAL: 0, HARD: 0 };
+    try {
+      const saved = JSON.parse(localStorage.getItem("fluno_best") || "{}");
+      bestScores = { ...bestScores, ...saved };
+    } catch (_) {}
+
+    // Web Audio Synthesizer
+    let muted = false;
     let audioCtx = null;
-    function getAudioCtx() {
+    function getAudio() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) audioCtx = new AC();
@@ -55,414 +193,379 @@
       if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
       return audioCtx;
     }
-    window.playFlunoSfx = function(type) {
-      if (window.flunoSoundMuted) return;
-      const ctx = getAudioCtx();
-      if (!ctx) return;
-      const now = ctx.currentTime;
+
+    function playSfx(type) {
+      if (muted) return;
+      const ac = getAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
       if (type === "flap") {
-        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        const osc = ac.createOscillator(), g = ac.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(280, now);
         osc.frequency.exponentialRampToValueAtTime(560, now + 0.11);
-        gain.gain.setValueAtTime(0.18, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-        osc.connect(gain); gain.connect(ctx.destination);
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(g); g.connect(ac.destination);
         osc.start(now); osc.stop(now + 0.12);
       } else if (type === "score") {
-        [587.33, 880.0].forEach((freq, idx) => {
-          const osc = ctx.createOscillator(), gain = ctx.createGain();
+        [587.33, 880].forEach((freq, i) => {
+          const osc = ac.createOscillator(), g = ac.createGain();
           osc.type = "triangle";
-          osc.frequency.setValueAtTime(freq, now + idx * 0.07);
-          gain.gain.setValueAtTime(0.18, now + idx * 0.07);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.18);
-          osc.connect(gain); gain.connect(ctx.destination);
-          osc.start(now + idx * 0.07); osc.stop(now + idx * 0.07 + 0.18);
+          osc.frequency.setValueAtTime(freq, now + i * 0.07);
+          g.gain.setValueAtTime(0.18, now + i * 0.07);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.18);
+          osc.connect(g); g.connect(ac.destination);
+          osc.start(now + i * 0.07); osc.stop(now + i * 0.07 + 0.18);
         });
       } else if (type === "crash") {
-        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        const osc = ac.createOscillator(), g = ac.createGain();
         osc.type = "sawtooth";
         osc.frequency.setValueAtTime(160, now);
         osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
-        gain.gain.setValueAtTime(0.24, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
-        osc.connect(gain); gain.connect(ctx.destination);
+        g.gain.setValueAtTime(0.24, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+        osc.connect(g); g.connect(ac.destination);
         osc.start(now); osc.stop(now + 0.30);
       } else if (type === "click") {
-        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        const osc = ac.createOscillator(), g = ac.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(520, now);
         osc.frequency.exponentialRampToValueAtTime(720, now + 0.06);
-        gain.gain.setValueAtTime(0.14, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-        osc.connect(gain); gain.connect(ctx.destination);
+        g.gain.setValueAtTime(0.14, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(g); g.connect(ac.destination);
         osc.start(now); osc.stop(now + 0.07);
       }
-    };
-    window.toggleFlunoMute = function() {
-      window.flunoSoundMuted = !window.flunoSoundMuted;
-      return window.flunoSoundMuted;
-    };
-  </script>
+    }
 
-  <script id="kivy-code" type="text/plain">
-import math
-import random
-import js
-from kivy.app import App
-from kivy.clock import Clock
-from kivy.graphics import Color, Rectangle, Ellipse, Triangle, PushMatrix, PopMatrix, Rotate, Translate
-from kivy.uix.button import Button
-from kivy.uix.label import Label
-from kivy.uix.widget import Widget
+    function toggleMute() {
+      muted = !muted;
+      const btn = document.getElementById("btnSfx");
+      btn.textContent = muted ? "SFX: OFF" : "SFX: ON";
+      btn.classList.toggle("btn-muted", muted);
+      if (!muted) playSfx("click");
+    }
 
-DIFFS = {
-    "EASY": {"speed": 0.80, "gap": 1.25, "spawn": 1.80, "grav": 0.88},
-    "NORMAL": {"speed": 1.00, "gap": 1.00, "spawn": 1.55, "grav": 1.00},
-    "HARD": {"speed": 1.28, "gap": 0.80, "spawn": 1.25, "grav": 1.15},
-}
+    // Game State
+    let mode = "home"; // "home" | "playing" | "gameover"
+    let started = false;
+    let score = 0;
+    let time = 0;
+    let scroll = 0;
+    let spawnTimer = 0;
+    let pipes = [];
+    let bird = { x: 140, y: 300, vy: 0, angle: 0 };
+    const clouds = [
+      { x: 0.15, y: 0.18, w: 95, speed: 16 },
+      { x: 0.55, y: 0.13, w: 120, speed: 11 },
+      { x: 0.85, y: 0.24, w: 85, speed: 20 }
+    ];
 
-class FlappyFlunoApp(App):
-    def build(self):
-        self.game = Widget()
-
-        self.mode = "home"
-        self.diff = "NORMAL"
-        self.best = {"EASY": 0, "NORMAL": 0, "HARD": 0}
-        self.muted = False
-        self.time = 0.0
-        self.bx = 140.0
-        self.by = 300.0
-        self.bvy = 0.0
-        self.bangle = 0.0
-        self.pipes = []
-        self.timer = 0.0
-        self.score = 0
-        self.started = False
-
-        # Bird drawn once on canvas.after (same proven setup as your working version)
-        with self.game.canvas.after:
-            PushMatrix()
-            self.bird_pos = Translate(140, 300)
-            self.bird_rot = Rotate(angle=0, axis=(0, 0, 1))
-
-            Color(1.0, 0.84, 0.0, 1.0)
-            Triangle(points=(-28, 6, -16, 0, -28, -8))
-            Ellipse(pos=(-22, -17), size=(44, 34))
-
-            Color(1.0, 0.65, 0.0, 1.0)
-            Ellipse(pos=(-14, -7), size=(20, 13))
-
-            Color(1.0, 1.0, 1.0, 1.0)
-            Ellipse(pos=(5, 2), size=(12, 12))
-            Color(0.0, 0.0, 0.0, 1.0)
-            Ellipse(pos=(10, 5), size=(5, 5))
-
-            Color(1.0, 0.35, 0.0, 1.0)
-            Triangle(points=(19, 3, 31, 0, 19, -5))
-            Color(1.0, 1.0, 1.0, 1.0)
-            PopMatrix()
-
-        # Classic plain Kivy Buttons & Labels (no RoundedRectangle or custom styling)
-        self.btn_back = Button(text="< HOME", size_hint=(None, None), size=(100, 40))
-        self.btn_back.bind(on_release=lambda *_: self.go_home())
-
-        self.btn_sfx = Button(text="SFX: ON", size_hint=(None, None), size=(100, 40))
-        self.btn_sfx.bind(on_release=lambda *_: self.toggle_sfx())
-
-        self.lbl_title = Label(text="FLAPPY FLUNO", font_size="36sp", bold=True, size_hint=(None, None), size=(360, 50))
-        self.lbl_sub = Label(text="BEST (NORMAL): 0", font_size="20sp", bold=True, size_hint=(None, None), size=(360, 40))
-
-        self.btn_easy = Button(text="EASY", size_hint=(None, None), size=(95, 44))
-        self.btn_normal = Button(text="[NORMAL]", size_hint=(None, None), size=(105, 44))
-        self.btn_hard = Button(text="HARD", size_hint=(None, None), size=(95, 44))
-        self.btn_easy.bind(on_release=lambda *_: self.set_diff("EASY"))
-        self.btn_normal.bind(on_release=lambda *_: self.set_diff("NORMAL"))
-        self.btn_hard.bind(on_release=lambda *_: self.set_diff("HARD"))
-
-        self.btn_play = Button(text="PLAY", font_size="22sp", bold=True, size_hint=(None, None), size=(200, 54))
-        self.btn_play.bind(on_release=lambda *_: self.start_game())
-
-        self.score_label = Label(text="0", font_size="42sp", bold=True, size_hint=(None, None), size=(200, 60))
-        self.status_label = Label(text="TAP TO FLAP", font_size="22sp", bold=True, size_hint=(None, None), size=(360, 60))
-
-        self.game.bind(on_touch_down=self.on_tap)
-        Clock.schedule_once(self.start_loop, 0.1)
-        return self.game
-
-    def start_loop(self, dt):
-        self.go_home(silent=True)
-        Clock.schedule_interval(self.update, 1.0 / 60.0)
-
-    def sfx(self, name):
-        try:
-            js.playFlunoSfx(name)
-        except Exception:
-            pass
-
-    def toggle_sfx(self):
-        try:
-            self.muted = bool(js.toggleFlunoMute())
-        except Exception:
-            self.muted = not self.muted
-        self.btn_sfx.text = "SFX: OFF" if self.muted else "SFX: ON"
-        if not self.muted:
-            self.sfx("click")
-
-    def set_diff(self, key):
-        self.diff = key
-        self.sfx("click")
-        self.btn_easy.text = "[EASY]" if key == "EASY" else "EASY"
-        self.btn_normal.text = "[NORMAL]" if key == "NORMAL" else "NORMAL"
-        self.btn_hard.text = "[HARD]" if key == "HARD" else "HARD"
-        self.lbl_sub.text = f"BEST ({key}): {self.best[key]}"
-
-    def go_home(self, silent=False):
-        if not silent:
-            self.sfx("click")
-        self.mode = "home"
-        self.started = False
-        self.pipes = []
-        self.bangle = 0.0
-        self.lbl_title.text = "FLAPPY FLUNO"
-        self.lbl_sub.text = f"BEST ({self.diff}): {self.best[self.diff]}"
-        self.btn_play.text = "PLAY"
-
-        self.game.clear_widgets()
-        self.game.add_widget(self.btn_sfx)
-        self.game.add_widget(self.lbl_title)
-        self.game.add_widget(self.lbl_sub)
-        self.game.add_widget(self.btn_easy)
-        self.game.add_widget(self.btn_normal)
-        self.game.add_widget(self.btn_hard)
-        self.game.add_widget(self.btn_play)
-
-    def start_game(self):
-        self.sfx("click")
-        self.mode = "playing"
-        w = max(300.0, float(self.game.width))
-        h = max(400.0, float(self.game.height))
-        self.bx = w * 0.28
-        self.by = h * 0.52
-        self.bvy = 0.0
-        self.bangle = 0.0
-        self.pipes = []
-        self.timer = 0.0
-        self.score = 0
-        self.started = False
-        self.score_label.text = "0"
-        self.status_label.text = f"{self.diff} - TAP TO FLAP"
-
-        self.game.clear_widgets()
-        self.game.add_widget(self.btn_back)
-        self.game.add_widget(self.btn_sfx)
-        self.game.add_widget(self.score_label)
-        self.game.add_widget(self.status_label)
-
-    def trigger_game_over(self):
-        if self.mode == "gameover":
-            return
-        self.mode = "gameover"
-        self.sfx("crash")
-        self.best[self.diff] = max(self.best[self.diff], self.score)
-        self.lbl_title.text = "GAME OVER"
-        self.lbl_sub.text = f"SCORE: {self.score} | BEST ({self.diff}): {self.best[self.diff]}"
-        self.btn_play.text = "PLAY AGAIN"
-
-        self.game.clear_widgets()
-        self.game.add_widget(self.btn_back)
-        self.game.add_widget(self.btn_sfx)
-        self.game.add_widget(self.lbl_title)
-        self.game.add_widget(self.lbl_sub)
-        self.game.add_widget(self.btn_easy)
-        self.game.add_widget(self.btn_normal)
-        self.game.add_widget(self.btn_hard)
-        self.game.add_widget(self.btn_play)
-
-    def on_tap(self, widget, touch):
-        for child in self.game.children:
-            if isinstance(child, Button) and child.collide_point(*touch.pos):
-                return False
-        if self.mode != "playing":
-            return False
-        self.started = True
-        self.status_label.text = ""
-        self.bvy = max(360.0, float(self.game.height) * 0.62)
-        self.sfx("flap")
-        return True
-
-    def update(self, dt):
-        self.time += dt
-        w = max(300.0, float(self.game.width))
-        h = max(400.0, float(self.game.height))
-        ground_h = h * 0.10
-        bird_r = 16.0
-        cfg = DIFFS[self.diff]
-
-        # Position UI elements dynamically
-        self.btn_back.pos = (12.0, h - 52.0)
-        self.btn_sfx.pos = (w - 112.0, h - 52.0)
-        self.lbl_title.pos = (w / 2.0 - 180.0, h * 0.68)
-        self.lbl_sub.pos = (w / 2.0 - 180.0, h * 0.60)
-        self.btn_easy.pos = (w / 2.0 - 155.0, h * 0.48)
-        self.btn_normal.pos = (w / 2.0 - 52.5, h * 0.48)
-        self.btn_hard.pos = (w / 2.0 + 60.0, h * 0.48)
-        self.btn_play.pos = (w / 2.0 - 100.0, h * 0.34)
-        self.score_label.pos = (w / 2.0 - 100.0, h - 85.0)
-        self.status_label.pos = (w / 2.0 - 180.0, h * 0.35)
-
-        if self.mode == "home":
-            self.bx = w * 0.50
-            self.by = h * 0.80 + math.sin(self.time * 5.0) * 10.0
-            self.bangle = 0.0
-        elif self.mode == "playing":
-            if not self.started:
-                self.bx = w * 0.28
-                self.by = h * 0.52 + math.sin(self.time * 5.0) * 10.0
-                self.bangle = 0.0
-            else:
-                self.bvy += (-h * 1.65 * cfg["grav"]) * dt
-                self.by += self.bvy * dt
-                self.bangle = max(-65.0, min(28.0, (self.bvy / 420.0) * 28.0))
-
-                self.timer += dt
-                if self.timer >= cfg["spawn"]:
-                    self.timer = 0.0
-                    gap_h = max(130.0, h * 0.25 * cfg["gap"])
-                    self.pipes.append([w + 60.0, random.uniform(ground_h + 100.0, h - 100.0), gap_h, False])
-
-                spd = max(180.0, w * 0.42) * cfg["speed"]
-                for p in self.pipes:
-                    p[0] -= spd * dt
-                    if not p[3] and p[0] + 60.0 < self.bx:
-                        p[3] = True
-                        self.score += 1
-                        self.score_label.text = str(self.score)
-                        self.sfx("score")
-                    if (self.bx + bird_r > p[0] and self.bx - bird_r < p[0] + 60.0 and
-                            (self.by - bird_r < p[1] - p[2] / 2.0 or self.by + bird_r > p[1] + p[2] / 2.0)):
-                        self.trigger_game_over()
-
-                self.pipes = [p for p in self.pipes if p[0] > -70.0]
-                if self.by - bird_r <= ground_h or self.by + bird_r >= h:
-                    self.trigger_game_over()
-
-        self.bird_pos.xy = (self.bx, self.by)
-        self.bird_rot.angle = self.bangle
-
-        # Simple sky, pipes, and ground (matching your working version)
-        self.game.canvas.before.clear()
-        with self.game.canvas.before:
-            Color(0.53, 0.81, 0.92, 1.0)
-            Rectangle(pos=(0, 0), size=(w, h))
-            Color(0.13, 0.55, 0.13, 1.0)
-            for px, gy, gh, _ in self.pipes:
-                Rectangle(pos=(px, ground_h), size=(60, max(0.0, gy - gh / 2.0 - ground_h)))
-                Rectangle(pos=(px, gy + gh / 2.0), size=(60, max(0.0, h - (gy + gh / 2.0))))
-            Color(0.85, 0.65, 0.13, 1.0)
-            Rectangle(pos=(0, 0), size=(w, ground_h))
-            Color(1.0, 1.0, 1.0, 1.0)
-
-FlappyFlunoApp().run()
-  </script>
-
-  <script>
-    const statusEl = document.getElementById("status");
-    const loadingEl = document.getElementById("loading");
-    const canvas = document.getElementById("canvas");
-
-    window.Module = { canvas };
-
-    function resizeCanvas() {
+    function resize() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
     }
-    resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("resize", resize);
+    resize();
 
-    async function findKivyWheelUrl() {
-      const base = "https://kivy-school.github.io/kivy-browser";
-      const htmlPages = [
-        `${base}/runner/`,
-        `${base}/runner/index.html`,
-        `${base}/`,
-        `${base}/index.html`
-      ];
+    function setDiff(diff) {
+      currentDiff = diff;
+      playSfx("click");
+      ["EASY", "NORMAL", "HARD"].forEach(k => {
+        document.getElementById("diff-" + k).classList.toggle("active", k === diff);
+      });
+      document.getElementById("homeBest").textContent = `BEST (${diff}): ${bestScores[diff]}`;
+    }
 
-      const visited = new Set();
-      const queue = [...htmlPages];
+    function goHome() {
+      playSfx("click");
+      mode = "home";
+      started = false;
+      pipes = [];
+      bird.angle = 0;
+      document.getElementById("homeBest").textContent = `BEST (${currentDiff}): ${bestScores[currentDiff]}`;
+      document.getElementById("homeOverlay").classList.remove("hidden");
+      document.getElementById("goOverlay").classList.add("hidden");
+      document.getElementById("hud").classList.add("hidden");
+      document.getElementById("tapPrompt").classList.add("hidden");
+      document.getElementById("btnHome").classList.add("hidden");
+    }
 
-      while (queue.length > 0) {
-        const pageUrl = queue.shift();
-        if (visited.has(pageUrl)) continue;
-        visited.add(pageUrl);
+    function startGame() {
+      playSfx("click");
+      mode = "playing";
+      started = false;
+      score = 0;
+      spawnTimer = 0;
+      pipes = [];
+      bird.x = canvas.width * 0.26;
+      bird.y = canvas.height * 0.46;
+      bird.vy = 0;
+      bird.angle = 0;
 
-        try {
-          const res = await fetch(pageUrl);
-          if (!res.ok) continue;
-          const text = await res.text();
+      document.getElementById("scoreDisplay").textContent = "0";
+      document.getElementById("tapPrompt").textContent = `${currentDiff} — TAP OR SPACE TO FLAP`;
+      document.getElementById("homeOverlay").classList.add("hidden");
+      document.getElementById("goOverlay").classList.add("hidden");
+      document.getElementById("hud").classList.remove("hidden");
+      document.getElementById("tapPrompt").classList.remove("hidden");
+      document.getElementById("btnHome").classList.remove("hidden");
+    }
 
-          const whlMatches = [...text.matchAll(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/g)];
-          for (const m of whlMatches) {
-            const fullUrl = new URL(m[1], pageUrl).href;
-            if (fullUrl.includes("github.io")) return fullUrl;
+    function triggerGameOver() {
+      if (mode === "gameover") return;
+      mode = "gameover";
+      playSfx("crash");
+      if (score > bestScores[currentDiff]) {
+        bestScores[currentDiff] = score;
+        try { localStorage.setItem("fluno_best", JSON.stringify(bestScores)); } catch (_) {}
+      }
+      document.getElementById("goStats").textContent = `SCORE: ${score}  |  BEST (${currentDiff}): ${bestScores[currentDiff]}`;
+      document.getElementById("hud").classList.add("hidden");
+      document.getElementById("tapPrompt").classList.add("hidden");
+      document.getElementById("goOverlay").classList.remove("hidden");
+    }
+
+    function flap() {
+      if (mode !== "playing") return;
+      if (!started) {
+        started = true;
+        document.getElementById("tapPrompt").classList.add("hidden");
+      }
+      bird.vy = -Math.max(360, canvas.height * 0.60);
+      playSfx("flap");
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      flap();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+        e.preventDefault();
+        if (mode === "playing") flap();
+        else startGame();
+      } else if (e.code === "Escape" && mode !== "home") {
+        goHome();
+      }
+    });
+
+    function drawBird(x, y, angleRad, wingOffset) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angleRad);
+
+      // Tail feathers
+      ctx.fillStyle = "#eab308";
+      ctx.strokeStyle = "#713f12";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-28, -7);
+      ctx.lineTo(-15, 0);
+      ctx.lineTo(-28, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Main yellow body
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Belly highlight
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.ellipse(2, 6, 14, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Animated Wing
+      ctx.fillStyle = "#f59e0b";
+      ctx.beginPath();
+      ctx.ellipse(-4, 2 + wingOffset, 10.5, 6.5, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Eye
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(11, -5, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(13, -5, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(14, -6.5, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Beak
+      ctx.fillStyle = "#f97316";
+      ctx.strokeStyle = "#7c2d12";
+      ctx.beginPath();
+      ctx.moveTo(19, -4);
+      ctx.lineTo(32, 0);
+      ctx.lineTo(19, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      time += dt;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const groundH = h * 0.11;
+      const groundY = h - groundH;
+      const cfg = DIFFICULTIES[currentDiff];
+      const birdR = 16;
+
+      // Update clouds
+      for (const c of clouds) {
+        c.x -= (c.speed / w) * dt;
+        if (c.x < -0.25) c.x = 1.15;
+      }
+
+      if (mode === "home") {
+        bird.x = w * 0.50;
+        bird.y = Math.max(85, h * 0.15) + Math.sin(time * 4.5) * 9;
+        bird.angle = Math.sin(time * 4.5) * 0.12;
+        scroll = (scroll + 95 * dt) % 48;
+      } else if (mode === "playing") {
+        const pipeSpeed = Math.max(190, w * 0.42) * cfg.speed;
+        scroll = (scroll + pipeSpeed * dt) % 48;
+
+        if (!started) {
+          bird.x = w * 0.26;
+          bird.y = h * 0.46 + Math.sin(time * 5.0) * 10;
+          bird.angle = 0;
+        } else {
+          bird.vy += h * 1.65 * cfg.grav * dt;
+          bird.y += bird.vy * dt;
+          const targetDeg = Math.max(-28, Math.min(70, (bird.vy / 420) * 32));
+          bird.angle = (targetDeg * Math.PI) / 180;
+
+          spawnTimer += dt;
+          if (spawnTimer >= cfg.spawn) {
+            spawnTimer = 0;
+            const gap = Math.max(125, h * 0.24 * cfg.gap);
+            const minCenter = gap * 0.5 + 48;
+            const maxCenter = Math.max(minCenter + 10, groundY - gap * 0.5 - 48);
+            const gapY = minCenter + Math.random() * (maxCenter - minCenter);
+            pipes.push({ x: w + 66, gapY, gap, scored: false });
           }
 
-          if (pageUrl.endsWith("/") || pageUrl.endsWith(".html")) {
-            const scriptMatches = [...text.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)];
-            for (const sm of scriptMatches) {
-              const sUrl = new URL(sm[1], pageUrl).href;
-              if (sUrl.startsWith(base)) queue.push(sUrl);
+          for (const p of pipes) {
+            p.x -= pipeSpeed * dt;
+            if (!p.scored && p.x + 62 < bird.x) {
+              p.scored = true;
+              score++;
+              document.getElementById("scoreDisplay").textContent = score;
+              playSfx("score");
+            }
+
+            const topPipeBottom = p.gapY - p.gap * 0.5;
+            const botPipeTop = p.gapY + p.gap * 0.5;
+            if (bird.x + birdR > p.x && bird.x - birdR < p.x + 62) {
+              if (bird.y - birdR < topPipeBottom || bird.y + birdR > botPipeTop) {
+                triggerGameOver();
+              }
             }
           }
-          const jsonMatches = [...text.matchAll(/["'`]([^"'`\s]+\.json)["'`]/g)];
-          for (const jm of jsonMatches) {
-            const jUrl = new URL(jm[1], pageUrl).href;
-            if (jUrl.startsWith(base)) queue.push(jUrl);
+
+          pipes = pipes.filter(p => p.x > -80);
+
+          if (bird.y + birdR >= groundY || bird.y - birdR <= 0) {
+            triggerGameOver();
           }
-        } catch (_) {}
+        }
       }
 
-      const directCandidates = [
-        `${base}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyodide_2025_0_wasm32.whl`,
-        `${base}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl`,
-        `${base}/runner/wheels/kivy-3.0.0.dev0-cp313-cp313-pyodide_2025_0_wasm32.whl`,
-        `${base}/runner/wheels/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl`
-      ];
-      for (const candidate of directCandidates) {
-        try {
-          const head = await fetch(candidate, { method: "HEAD" });
-          if (head.ok) return candidate;
-        } catch (_) {}
+      // --- RENDER BACK FRAME & SCENE ---
+      // Sky gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+      skyGrad.addColorStop(0, "#38bdf8");
+      skyGrad.addColorStop(1, "#bae6fd");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, groundY);
+
+      // Clouds
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      for (const c of clouds) {
+        const cx = c.x * w, cy = c.y * h;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, c.w * 0.5, c.w * 0.26, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + c.w * 0.3, cy - c.w * 0.06, c.w * 0.38, c.w * 0.22, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      throw new Error("Could not locate Kivy wheel on kivy-school.github.io");
+      // Distant parallax hills
+      ctx.fillStyle = "rgba(52, 211, 153, 0.55)";
+      for (let i = -1; i < Math.ceil(w / 180) + 2; i++) {
+        ctx.beginPath();
+        ctx.arc(i * 180 - scroll * 0.35, groundY + 10, 110, Math.PI, 0);
+        ctx.fill();
+      }
+
+      // Pipes
+      for (const p of pipes) {
+        const topH = Math.max(0, p.gapY - p.gap * 0.5);
+        const botY = p.gapY + p.gap * 0.5;
+        const botH = Math.max(0, groundY - botY);
+
+        ctx.fillStyle = "#16a34a";
+        ctx.strokeStyle = "#14532d";
+        ctx.lineWidth = 2.5;
+
+        if (topH > 0) {
+          ctx.fillRect(p.x, 0, 62, topH);
+          ctx.strokeRect(p.x, 0, 62, topH);
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(p.x - 4, Math.max(0, topH - 22), 70, 22);
+          ctx.strokeRect(p.x - 4, Math.max(0, topH - 22), 70, 22);
+        }
+        if (botH > 0) {
+          ctx.fillStyle = "#16a34a";
+          ctx.fillRect(p.x, botY, 62, botH);
+          ctx.strokeRect(p.x, botY, 62, botH);
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(p.x - 4, botY, 70, 22);
+          ctx.strokeRect(p.x - 4, botY, 70, 22);
+        }
+      }
+
+      // Ground
+      ctx.fillStyle = "#d97706";
+      ctx.fillRect(0, groundY, w, groundH);
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(0, groundY, w, 14);
+      ctx.fillStyle = "#4ade80";
+      for (let gx = -48; gx < w + 48; gx += 48) {
+        ctx.fillRect(gx - scroll, groundY, 24, 14);
+      }
+
+      // Fluno Bird
+      const wingWave = Math.sin(time * (started ? 17 : 8)) * 4;
+      drawBird(bird.x, bird.y, bird.angle, wingWave);
+
+      requestAnimationFrame(loop);
     }
 
-    async function bootKivy() {
-      try {
-        statusEl.textContent = "Starting Pyodide 0.29.5 runtime...";
-        const pyodide = await loadPyodide();
-        pyodide._module.canvas = canvas;
-
-        statusEl.textContent = "Locating Kivy WebAssembly wheel...";
-        await pyodide.loadPackage("micropip");
-        const micropip = pyodide.pyimport("micropip");
-        const wheelUrl = await findKivyWheelUrl();
-
-        statusEl.textContent = "Installing Kivy WebAssembly...";
-        await micropip.install(wheelUrl);
-
-        statusEl.textContent = "Launching Flappy Fluno (Kivy)...";
-        setTimeout(() => { loadingEl.style.display = "none"; }, 250);
-        await pyodide.runPythonAsync(document.getElementById("kivy-code").textContent);
-      } catch (err) {
-        statusEl.textContent = "Error: " + err.message;
-        console.error(err);
-      }
-    }
-
-    bootKivy();
+    document.getElementById("homeBest").textContent = `BEST (${currentDiff}): ${bestScores[currentDiff]}`;
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
