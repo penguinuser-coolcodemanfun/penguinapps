@@ -101,6 +101,7 @@
 import math, random, js
 from kivy.app import App
 from kivy.clock import Clock
+from kivy.core.window import Window
 from kivy.graphics import Color, Rectangle, RoundedRectangle, Ellipse, Triangle, PushMatrix, PopMatrix, Rotate, Translate
 from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
@@ -256,10 +257,24 @@ class FlappyFlunoApp(App):
         self.go_ui.add_widget(b_hm)
 
         self.game_layer.bind(on_touch_down=self.on_tap)
+        Window.bind(on_key_down=self.on_key_down)
         self.set_diff("NORMAL", True)
         self.go_home(True)
-        Clock.schedule_once(lambda dt: Clock.schedule_interval(self.update, 1.0 / 60.0), 0.1)
+        Clock.schedule_once(self.start_loop, 0.1)
         return self.root_layout
+
+    def start_loop(self, dt):
+        self.sync_window_size()
+        Clock.schedule_interval(self.update, 1.0 / 60.0)
+
+    def sync_window_size(self):
+        try:
+            iw = int(js.window.innerWidth)
+            ih = int(js.window.innerHeight)
+            if iw > 0 and ih > 0 and (Window.width != iw or Window.height != ih):
+                Window.size = (iw, ih)
+        except Exception:
+            pass
 
     def sfx(self, name):
         try: js.playFlunoSfx(name)
@@ -293,11 +308,12 @@ class FlappyFlunoApp(App):
     def start_game(self):
         self.sfx("click")
         self.mode = "playing"
-        w, h = max(300.0, float(self.game_layer.width)), max(400.0, float(self.game_layer.height))
+        w = max(300.0, float(Window.width), float(self.game_layer.width))
+        h = max(400.0, float(Window.height), float(self.game_layer.height))
         self.bx, self.by, self.bvy, self.bangle = w * 0.26, h * 0.52, 0.0, 0.0
         self.pipes, self.timer, self.score, self.started = [], 0.0, 0, False
         self.lbl_score.text = "0"
-        self.lbl_tap.text = f"{self.diff} — TAP TO FLAP"
+        self.lbl_tap.text = f"{self.diff} — TAP OR SPACE TO FLAP"
         self.root_layout.clear_widgets()
         self.root_layout.add_widget(self.game_layer)
         self.root_layout.add_widget(self.hud_ui)
@@ -316,17 +332,33 @@ class FlappyFlunoApp(App):
         self.root_layout.add_widget(self.btn_back)
         self.root_layout.add_widget(self.btn_sfx)
 
-    def on_tap(self, widget, touch):
-        if self.mode != "playing" or self.btn_back.collide_point(*touch.pos) or self.btn_sfx.collide_point(*touch.pos):
-            return False
+    def flap(self):
+        if self.mode != "playing": return
         self.started, self.lbl_tap.text = True, ""
-        self.bvy = max(350.0, float(self.game_layer.height) * 0.60)
+        h = max(400.0, float(Window.height), float(self.game_layer.height))
+        self.bvy = max(350.0, h * 0.60)
         self.sfx("flap")
+
+    def on_key_down(self, window, key, *args):
+        if key in (32, 119, 273):  # Space, W, Up
+            if self.mode == "playing":
+                self.flap()
+            elif self.mode in ("home", "gameover"):
+                self.start_game()
+
+    def on_tap(self, widget, touch):
+        if self.mode != "playing":
+            return False
+        if self.btn_back.collide_point(*touch.pos) or self.btn_sfx.collide_point(*touch.pos):
+            return False
+        self.flap()
         return True
 
     def update(self, dt):
+        self.sync_window_size()
         self.time += dt
-        w, h = max(300.0, float(self.game_layer.width)), max(400.0, float(self.game_layer.height))
+        w = max(300.0, float(Window.width), float(self.game_layer.width))
+        h = max(400.0, float(Window.height), float(self.game_layer.height))
         gh, br, cfg = h * 0.11, 16.0, DIFFICULTIES[self.diff]
 
         for c in self.clouds:
@@ -406,10 +438,19 @@ FlappyFlunoApp().run()
     const statusEl = document.getElementById("status");
     const loadingEl = document.getElementById("loading");
     const canvas = document.getElementById("canvas");
-    window.Module = { canvas };
-    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
+
+    // Ensure Module is defined globally before Pyodide loads SDL3
+    window.Module = {
+      canvas: canvas,
+      locateFile: (path) => path
+    };
 
     async function findKivyWheelUrl() {
       const base = "https://kivy-school.github.io/kivy-browser";
@@ -420,7 +461,6 @@ FlappyFlunoApp().run()
         `${base}/index.html`
       ];
 
-      // Crawl runner/index.html and any <script src="..."> bundles on github.io (CORS-open!)
       const visited = new Set();
       const queue = [...htmlPages];
 
@@ -434,14 +474,12 @@ FlappyFlunoApp().run()
           if (!res.ok) continue;
           const text = await res.text();
 
-          // Check if this HTML or JS file references a kivy-*.whl hosted on github.io
           const whlMatches = [...text.matchAll(/["'`]([^"'`\s]*kivy-[^"'`\s]+\.whl)["'`]/g)];
           for (const m of whlMatches) {
             const fullUrl = new URL(m[1], pageUrl).href;
             if (fullUrl.includes("github.io")) return fullUrl;
           }
 
-          // Enqueue any local JS modules or JSON manifests referenced by the HTML/JS
           if (pageUrl.endsWith("/") || pageUrl.endsWith(".html")) {
             const scriptMatches = [...text.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)];
             for (const sm of scriptMatches) {
@@ -457,7 +495,6 @@ FlappyFlunoApp().run()
         } catch (_) {}
       }
 
-      // Direct GitHub Pages wheel paths used by kivy-browser
       const directCandidates = [
         `${base}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyodide_2025_0_wasm32.whl`,
         `${base}/wheels/kivy-3.0.0.dev0-cp313-cp313-pyemscripten_2025_0_wasm32.whl`,
@@ -479,14 +516,17 @@ FlappyFlunoApp().run()
         statusEl.textContent = "Starting Pyodide 0.29.5 runtime...";
         const pyodide = await loadPyodide();
         pyodide._module.canvas = canvas;
-        statusEl.textContent = "Locating Kivy WebAssembly wheel on GitHub Pages...";
+        if (pyodide.canvas && pyodide.canvas.setCanvas2D) {
+          // Bind canvas if Pyodide canvas helper exists
+        }
+        statusEl.textContent = "Locating Kivy WebAssembly wheel...";
         await pyodide.loadPackage("micropip");
         const micropip = pyodide.pyimport("micropip");
         const wheelUrl = await findKivyWheelUrl();
         statusEl.textContent = "Installing Kivy WebAssembly...";
         await micropip.install(wheelUrl);
         statusEl.textContent = "Launching Flappy Fluno...";
-        setTimeout(() => { loadingEl.style.display = "none"; }, 250);
+        setTimeout(() => { loadingEl.style.display = "none"; }, 300);
         await pyodide.runPythonAsync(document.getElementById("kivy-code").textContent);
       } catch (err) {
         statusEl.textContent = "Error: " + err.message;
